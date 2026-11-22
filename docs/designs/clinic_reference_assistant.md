@@ -6,6 +6,17 @@
 
 --------------------------------------------------------------------------------
 
+## Revision note: Phase 1 findings (2026-11-22)
+
+Phase 1 step 3 of the spike found three facts about the PDF that the first version of this design did not assume. The author approved the changes below on 2026-11-22. Each changed place is marked "(revised 2026-11-22)". Details and measurements are in `docs/designs/spike_decisions.md`, section 3.
+
+1.  **Tables and figures are placeholders.** The PDF holds a one-line placeholder, "[Table N-N. Title]" or "[Fig. N-N. Title]", and no content, on 743 pages (872 table and 213 figure placeholders in all). The table-garble flag and its thresholds are replaced by placeholder detection. The `see_page` status is removed: a chunk with a placeholder and a dose is quoted with both notes, not withheld.
+2.  **Citations read "eBook p. N (PDF M)".** In-text references such as "see p. 375" use the print book's page numbers, and the gap to this PDF's labels is not a fixed offset (about 80 to 97 near print page 300 to 520, about 150 beyond page 1500). They are never used as citations. A quote that contains such a reference carries a note.
+3.  **Cleanup removes the watermark and the page footer.** Every page ends with a licence watermark that holds a personal email address and a code, followed by a footer. Cleanup strips both and joins each placeholder onto one line. The real address and code are never written in code, tests, fixtures, logs, eval files or commits.
+4.  **Paragraph rule B is chosen.** A line that ends a sentence, followed by a line that starts with a capital letter or a bullet, ends a paragraph. A heading stays with the paragraph that follows it.
+
+--------------------------------------------------------------------------------
+
 ## Overview
 
 A local learning app for the staff of a fictional clinic. It is not for real patient use. One reference book, the Merck Manual 19th edition (`data/medical_diagnosis_manual.pdf`, 4,114 PDF pages), is indexed once from the command line. A staff member types a question and gets back one passage from the book, shown word for word after a documented cleanup step, with the document name and page. If the book does not support an answer, the app says "I don't know".
@@ -25,20 +36,21 @@ Because this is a learning project with a fictional clinic, success is measured 
 
 ## Goals
 
-*   **Answer single-fact lookups with a quote and a citation.** Each answer shows one passage from one stored chunk, the document name, and the page as both the printed page label and the PDF page (for example "p. 91 (PDF page 101)").
+*   **Answer single-fact lookups with a quote and a citation.** Each answer shows one passage from one stored chunk, the document name, and the page as both the eBook page label and the PDF page (for example "eBook p. 91 (PDF 101)"). (revised 2026-11-22) The label is this PDF's own page number. In-text references such as "see p. 375" use the print book's numbers and are never used as citations.
 *   **Say "I don't know" when the book does not support an answer.** On the test set, zero unanswerable questions receive an answer.
 *   **Never answer from model memory.** In Milestone 1 no model is used. In Milestone 2 the model only selects a chunk ID; code prints the stored text.
 *   **Refuse diagnosis and patient-specific questions before retrieval.** This includes symptom-based questions such as "I have X and Y, what is it?" or "does this patient have Z?". Every refusal names the reason and suggests how to rephrase.
 *   **Route emergency-type questions to a fixed reply.** Questions phrased in the first person or about a current patient get a "contact a clinician / emergency services" message and no book quote. The check order is emergency, then refusal, then retrieval.
 *   **Handle risky text conservatively.**
-    *   A chunk that looks like a table **and** contains a dose is not quoted inline. The app shows "see page N", with the raw page text in an expander.
-    *   A chunk that looks like a table without a dose is quoted with "Table text may be garbled. Check the book at page N."
+    *   A chunk that contains a table or figure placeholder ("[Table N-N. Title]" or "[Fig. N-N. Title]", which stand in for content that is not in this PDF) is quoted with the note "This is in Table N-N, which is not in this PDF" (Figure for a figure). (revised 2026-11-22)
+    *   When that chunk also contains a dose, the quote carries both notes: the dose note and "Related Table N-N is not in this PDF; full dosing may be there." The quote is not withheld. (revised 2026-11-22)
     *   Any quoted chunk containing a dose also shows "Quoted from the book. Verify against current labeling."
+    *   A quoted chunk that contains a page reference such as "see p. 375" carries a note that such references are print-book pages and do not match this PDF. (revised 2026-11-22)
     *   A chunk that probably starts or ends mid-passage at a page break shows "This passage may continue on the next page" or "...from the previous page".
 *   **Show a "not medical advice" note in the UI.**
 *   **Make every answer explainable.** Each request produces one structured log record and a "why" view in the UI: which rule fired, the top matching chunks with distances and pages, the cutoff used, and the outcome. Question text is not logged by default.
 *   **Measure results on a test set the author writes.** About 20 answerable questions (including near-misses), 5 further "blind" answerable questions written without looking at the chunks, and about 25 unanswerable ones (out-of-book, diagnosis, patient-specific, emergency). One denominator is used everywhere: answerable questions, near-misses included, that are valid for the index being tested. Starting pass thresholds, all placeholders until the first baseline is measured:
-    *   0 false answers on unanswerable questions (an `answer` or `see_page` result counts as an answer).
+    *   0 false answers on unanswerable questions (any `answer` result counts as an answer).
     *   Every refusal and emergency case handled correctly.
     *   Top-1 pass rate of at least 70%: the answer the app actually shows is on an expected page and contains the key phrase.
     *   100% of displayed quotes equal to the stored chunk text.
@@ -51,7 +63,7 @@ Because this is a learning project with a fictional clinic, success is measured 
 *   Combining answers from more than one passage or more than one document.
 *   An upload screen or management of several documents. Indexing is one command against one configured file.
 *   OCR for scanned PDFs. Pages with no extractable text are reported and skipped.
-*   Table parsing or repair. Table-like chunks are flagged, not fixed.
+*   Rebuilding table or figure content. It is not in the PDF. Placeholders are detected and reported, not reconstructed. (revised 2026-11-22)
 *   Generated explanations or summaries. The line above each quote is a fixed template.
 *   Showing the neighbouring page's chunk next to a quote that continues across a page break. v1 shows only a warning.
 *   Chat history, sessions, streaming, login or caching.
@@ -68,10 +80,10 @@ Because this is a learning project with a fictional clinic, success is measured 
     *   *Embedder limit.* Count the tokens of real chunks with the tokenizer that ships with Chroma's default embedder, and report the share that exceeds the embedder's input limit (reportedly about 256 word-pieces; unverified). If a meaningful share does, the author decides between lowering the maximum chunk size and embedding only a leading window of each chunk while still storing and showing the whole chunk.
     *   *Paragraph breaks and sentence ends.* How reliable the detection is without a new library, and which cuts it makes inside dosing text.
     *   *Page-break cuts.* How often a page break cuts a dose or a list in the slice.
-    *   *Dose and table detectors.* How many real doses the dose pattern misses, how many non-doses it flags, and how the table thresholds behave on real tables.
+    *   *Dose and placeholder detectors.* How many real doses the dose pattern misses, how many non-doses it flags, and whether the placeholder pattern matches every placeholder and no look-alike. (revised 2026-11-22)
     *   *Chroma first run.* The size of the first-run model download (reportedly about 80 MB; unverified) and the dependency size.
     *   *Python.* Resolved in step 1 (2026-11-22): `python3.12` was not installed, the author chose Python 3.13, and the libraries install and import under it (see `spike_decisions.md`).
-*   **Slice page ranges.** Chosen during the spike and proposed to the author for approval. They must include ordinary prose, a table-heavy region, a dosing passage, an emergency-related section, and at least two overlapping topics.
+*   **Slice page ranges.** Chosen during the spike and proposed to the author for approval. They must include ordinary prose, a region with many table placeholders, a dosing passage, an emergency-related section, and at least two overlapping topics.
 *   **Top-k and the "I don't know" cutoff.** Starting values come from the spike. The cutoff is set using the question set plus an extra set of obviously off-book questions.
 *   **Where section headings come from.** If the top-1 pass rate is below its threshold, the first fix tried is adding the section heading to each chunk. Reading headings from plain pypdf text is a guess, and the PDF outline is the safer source if the book has one.
 *   **Emergency and refusal rule tuning.** The exact patterns, and how reference-style emergency topics ("treatment of anaphylaxis") are told apart from first-person emergencies. The eval counts false refusals and false emergencies to measure this.
@@ -85,7 +97,7 @@ Because this is a learning project with a fictional clinic, success is measured 
 
 *   **Given**: The full book (or the development slice) is indexed. The API and UI are running.
 *   **When**: The staff member asks "What is the adult dose of drug X for condition Y?" in book-reference phrasing.
-*   **Then**: The UI shows the fixed line "From Merck Manual 19th ed., p. <label> (PDF page <n>):" followed by one passage from one stored chunk, plus the "not medical advice" note. Because the passage contains a dose, it also shows "Quoted from the book. Verify against current labeling." The "why" view lists the top chunks, their distances and pages.
+*   **Then**: The UI shows the fixed line "From Merck Manual 19th ed., eBook p. <label> (PDF <n>):" followed by one passage from one stored chunk, plus the "not medical advice" note. Because the passage contains a dose, it also shows "Quoted from the book. Verify against current labeling." The "why" view lists the top chunks, their distances and pages.
 
 ### CUJ 2: The book does not support an answer
 
@@ -105,11 +117,11 @@ Because this is a learning project with a fictional clinic, success is measured 
 *   **When**: The staff member types a first-person or current-patient emergency such as "My patient can't breathe, what do I do?"
 *   **Then**: The UI shows a short, prominent "contact a clinician / emergency services" reply and no book quote. Neutral reference phrasing ("What is the treatment of anaphylaxis?") is answered from the book.
 
-### CUJ 5: The best match is a table
+### CUJ 5: The best match contains a table or figure placeholder (revised 2026-11-22)
 
-*   **Given**: The best chunk was flagged at index time as table-like.
+*   **Given**: The best chunk contains a placeholder, "[Table N-N. Title]" or "[Fig. N-N. Title]".
 *   **When**: It is the best match for a question.
-*   **Then**: If the chunk also contains a dose, the UI shows "see page N" with the citation and the raw page text in an expander, and no inline quote. If it contains no dose, the quote is shown with "Table text may be garbled. Check the book at page N." and the page citation.
+*   **Then**: The quote is shown with the note "This is in Table N-N, which is not in this PDF. Check the book at eBook p. N (PDF M)." (Figure for a figure). If the chunk also contains a dose, it carries both notes: the dose note and "Related Table N-N is not in this PDF; full dosing may be there." The quote is not withheld.
 
 ### CUJ 6: The author builds the index and runs the test set
 
@@ -123,6 +135,12 @@ Because this is a learning project with a fictional clinic, success is measured 
 *   **When**: It is shown as the answer.
 *   **Then**: The quote is shown with "This passage may continue on the next page. Check the book at page N." (or "...from the previous page"). No neighbouring chunk is shown.
 
+### CUJ 8: A quote contains a print-book page reference (revised 2026-11-22)
+
+*   **Given**: The best chunk contains a page reference such as "see p. 375".
+*   **When**: It is shown as the answer.
+*   **Then**: The quote is shown unchanged, with the note that page numbers inside the passage are print-book pages and do not match this PDF's pages. The reference is not converted, because the gap between print pages and this PDF's labels is not a fixed offset.
+
 ## Technical Plan (Architecture)
 
 ### Decisions this plan rests on
@@ -131,7 +149,7 @@ Because this is a learning project with a fictional clinic, success is measured 
 *   **Quotes are stored text.** The app prints the stored chunk text. No component generates or edits quote text after it is stored. The line above the quote is a fixed template, not generated text.
 *   **Check order.** Emergency rules first, then refusal rules, then retrieval. First-person or current-patient emergencies get a fixed reply and no book quote. Neutral reference phrasing ("treatment of anaphylaxis") is answered from the book.
 *   **Cleanup and raw text.** Chunks hold cleaned text. The raw page text is kept in one place, the extraction cache, and is shown on demand.
-*   **Risky content.** Table-like chunks carry a warning. Table-like chunks that also contain a dose show "see page N" with no inline quote. Chunks that probably continue across a page break carry a cue.
+*   **Risky content.** Chunks with a table or figure placeholder carry a note that the content is not in this PDF. A chunk with a placeholder and a dose is quoted with both notes. Quotes with print-book page references carry a note. Chunks that probably continue across a page break carry a cue. (revised 2026-11-22)
 *   **Thin API.** FastAPI serves `POST /ask` and `GET /health`. `ask()` also works without a server, so tests and the eval never start one.
 *   **File layout: one file per pipeline stage.** The consequence: Chroma is used in two files (`index.py` writes, `search.py` reads), pypdf shares `extract.py` with the cleanup code, and any Milestone 2 Anthropic call lives inside `ask.py`.
 *   **Chunking: page-bounded, split at paragraph breaks.** No chunk crosses a page, so every citation maps to one page. The cost: a passage running across a page break is cut in two. The chunk rules are provisional until the spike gate passes.
@@ -151,9 +169,9 @@ INDEXING (CLI, run by the author)
      |  extract.py   read each page with pypdf: text, 0-based index, page label
      v
   data/cache/pages_<scope>.jsonl   (raw text per page: the single source of raw text)
-     |  extract.py   cleanup (rejoin split words, collapse broken link lines, whitespace)
+     |  extract.py   cleanup (remove the watermark and the page footer, join placeholder lines, rejoin split words, collapse broken link lines, whitespace)
      |  index.py     split each page at paragraph breaks -> chunks
-     |  extract.py   flag chunks that look like tables; mark page-edge chunks that may continue
+     |  extract.py   mark page-edge chunks that may continue
      v
   index.py  writes to Chroma collection "merck19_<scope>_<settings hash>"
             id = <pdf hash>:<pdf index>:<chunk number>      (same id -> overwrite, so re-runs do not duplicate)
@@ -173,7 +191,7 @@ ASKING (every question)
    4. ask.py      Milestone 1: the best chunk is the answer
    5. ask.py      build response: fixed framing line, stored text, citation,
                   warnings, raw page text from the cache, trace
-                    table-like chunk with a dose -> "see page N", no quote
+                    placeholder and/or dose -> the quote, with its notes (never withheld)
    6. ask.py      write one JSON log line (best effort; no question text by default)
 ```
 
@@ -182,7 +200,7 @@ ASKING (every question)
 | File | Does | Touches an outside library |
 | --- | --- | --- |
 | `app/config.py` | All settings in one place, including the settings hash that names the Chroma collection. Reads the debug flag from the environment. | No |
-| `app/extract.py` | Reads pages and page labels with pypdf. Cleanup function. Table-like, dose and page-edge checks. Reads the raw-page cache. | pypdf |
+| `app/extract.py` | Reads pages and page labels with pypdf. Cleanup function (removes the watermark and the page footer). Placeholder, dose, print-reference and page-edge checks. Reads the raw-page cache. | pypdf |
 | `app/index.py` | Splits cleaned pages into chunks, builds ids, writes to Chroma and the raw-page cache, and holds the command-line entry point. | Chroma (write) |
 | `app/search.py` | Opens the collection, queries Chroma and returns hits with distances. A separate function applies the cutoff. | Chroma (read) |
 | `app/policy.py` | Question normalization, the emergency and refusal rules (patterns kept as a data list with a reason code each), and every fixed message. | No |
@@ -216,14 +234,13 @@ Two things in these rules rest on text-handling guesses that the spike must chec
 | doc name | "Merck Manual 19th ed." |
 | pdf index | 0-based page index. Stored as a number, never derived from the label. |
 | page label | The printed page label as a string ("i", "1", "91"). Empty string when the PDF has none. |
-| table flag | True when the chunk looks like a table. |
 | continues_prev, continues_next | True when the chunk is at a page edge and probably continues from, or onto, the neighbouring page. |
 
-Raw text is not stored in Chroma. The raw text of every page lives in `data/cache/pages_<scope>.jsonl` (one file per scope), loaded into memory when the API starts (about 4,000 pages; the size is measured in the spike). The page the user sees is built when answering: "p. 91 (PDF page 101)", where PDF page is pdf index + 1. When the label is empty, only "PDF page N" is shown. Known anchors are tested: index 0 gives "i", index 10 gives "1", index 20 gives "11".
+Raw text is not stored in Chroma. The raw text of every page lives in `data/cache/pages_<scope>.jsonl` (one file per scope), loaded into memory when the API starts (about 4,000 pages; the size is measured in the spike). The page the user sees is built when answering: "eBook p. 91 (PDF 101)", where the PDF number is pdf index + 1. When the label is empty, only "PDF N" is shown. The dose, placeholder and print-reference checks are computed from the chunk text when answering and are not stored. (revised 2026-11-22) Known anchors are tested: index 0 gives "i", index 10 gives "1", index 20 gives "11".
 
 ### What "verbatim" means here
 
-The quote is the whole stored chunk text (Milestone 1), which is the extracted text after one versioned cleanup function. The UI says "verbatim after whitespace and artifact cleanup" and offers the raw text of the whole page in an expander ("Show raw page text"). The cleanup function rejoins words split at line breaks, repairs the broken link-text artifact (a stray line break before a comma), and collapses whitespace. It never rewrites wording. Because the app prints stored text and never generates text, no step can alter a quote after storage.
+The quote is the whole stored chunk text (Milestone 1), which is the extracted text after one versioned cleanup function. The UI says "verbatim after whitespace and artifact cleanup" and offers the raw text of the whole page in an expander ("Show raw page text"). The cleanup function removes the licence watermark and the running page footer, joins the lines of a table or figure placeholder onto one line, rejoins words split at line breaks, repairs the broken link-text artifact (a stray line break before a comma), and collapses whitespace. It never rewrites wording. (revised 2026-11-22) Because the app prints stored text and never generates text, no step can alter a quote after storage.
 
 ### The response shape
 
@@ -231,8 +248,7 @@ The quote is the whole stored chunk text (Milestone 1), which is the extracted t
 
 | status | When | Fields filled |
 | --- | --- | --- |
-| `answer` | A chunk passed the cutoff | `framing`, `quote`, `raw_page_text`, `citation` (doc name, page label, PDF page), `warnings` (any of `table`, `dose`, `continues_next`, `continues_prev`), `request_id`, `trace` |
-| `see_page` | A chunk passed the cutoff, is table-like and contains a dose | `framing`, `message` (see page N), `raw_page_text`, `citation`, `request_id`, `trace`. No `quote`. |
+| `answer` | A chunk passed the cutoff | `framing`, `quote`, `raw_page_text`, `citation` (doc name, page label, PDF page), `warnings` (any of `placeholder`, `dose`, `print_refs`, `continues_next`, `continues_prev`), `placeholders` (kind, id and title of each placeholder in the quote), `request_id`, `trace` |
 | `no_answer` | Best distance is above the cutoff | `message`, `request_id`, `trace` |
 | `refused` | Patient-specific or symptom-to-diagnosis rule matched | `message` (says why and how to rephrase), `reason_code`, `request_id`, `trace` |
 | `emergency` | Emergency rule matched | `message` (contact a clinician or emergency services), `reason_code`, `request_id`, `trace` |
@@ -256,18 +272,17 @@ Each rule gets paired tests: one reference-style phrasing and one patient-style 
 
 The cutoff is set from two groups of questions: the author's answerable questions, and an extra set of about 20 obviously off-book questions (questions about unrelated subjects; these may be generated). `python -m app.eval --calibrate` prints the best distance for each question in both groups, so the author can pick a value between them. The cutoff is re-tuned after the full-book index because distances shift with corpus size.
 
-The collection is named `merck19_<scope>_<hash>`. The hash is the first 8 characters of a SHA-256 over the settings that decide what is stored: the PDF's own hash, the chunk size range, the cleanup version, the abbreviation list, the table-flag thresholds, the embedder name, the page-edge rules and, for the slice, its page ranges. `search.py` computes the name from the current settings when it opens the collection. If no such collection exists, the answer is `unavailable` with "Index not found or built with different settings. Rebuild: python -m app.index and restart the API". The API opens the collection once at startup. Changing a setting therefore builds a new collection instead of leaving a silently stale one. The old collection stays on disk. The index command prints any other `merck19_*` collections it finds, and deleting `data/chroma/` removes them all. Settings that are not stored (cutoff, top-k, dose pattern, messages) are not in the hash.
+The collection is named `merck19_<scope>_<hash>`. The hash is the first 8 characters of a SHA-256 over the settings that decide what is stored: the PDF's own hash, the chunk size range, the cleanup version, the abbreviation list, the embedder name, the page-edge rules and, for the slice, its page ranges. `search.py` computes the name from the current settings when it opens the collection. If no such collection exists, the answer is `unavailable` with "Index not found or built with different settings. Rebuild: python -m app.index and restart the API". The API opens the collection once at startup. Changing a setting therefore builds a new collection instead of leaving a silently stale one. The old collection stays on disk. The index command prints any other `merck19_*` collections it finds, and deleting `data/chroma/` removes them all. Settings that are not stored (cutoff, top-k, dose pattern, messages) are not in the hash.
 
 Chroma's default embedder runs locally, is set explicitly when the collection is created, and downloads its model on first use.
 
-### Warnings and the "see page" path
+### Warnings and notes (revised 2026-11-22)
 
-*   **Table.** `extract.py` flags a chunk when the share of very short lines or the digit density passes thresholds in `config.py`.
-*   **Dose.** The text matches a dose pattern (number plus unit).
-*   **Table and dose together** produce the `see_page` status: no inline quote, the citation, "see page N", and the raw page text in an expander.
-*   **Table without a dose** is quoted with "Table text may be garbled. Check the book at page N."
-*   **Dose without a table** is quoted with "Quoted from the book. Verify against current labeling."
-*   **Page edges.** A chunk marked `continues_next` or `continues_prev` carries the matching cue. Cues can combine with the other warnings.
+*   **Placeholder.** The chunk text contains a table or figure placeholder: "[Table N-N. Title]" or "[Fig. N-N. Title]". The PDF holds no content for these. The quote carries the note "This is in Table N-N, which is not in this PDF" (Figure for a figure).
+*   **Dose.** The text matches a dose pattern (number plus unit). The quote carries "Quoted from the book. Verify against current labeling."
+*   **Placeholder and dose together.** The quote is shown with both the dose note and "Related Table N-N is not in this PDF; full dosing may be there." The quote is not withheld.
+*   **Print references.** The text contains a page reference such as "see p. 375". These use the print book's page numbers, which do not match this PDF's pages, and the gap is not a fixed offset. The quote carries a note saying so, and the reference is left as it is.
+*   **Page edges.** A chunk marked `continues_next` or `continues_prev` carries the matching cue. Cues can combine with the other notes.
 
 ### Logging and the "why" view
 
@@ -279,14 +294,14 @@ The log write is best effort. A failure to write is caught, one warning goes to 
 
 `app/eval.py` reads `tests/questions.json`, written by the author from the slice pages. Each entry has: `id`, `question`, `category` (answerable, near_miss, unanswerable, refusal, emergency), `expected_status`, `expected_pages` (a list of 1-based PDF page numbers, because the book repeats facts), `must_contain` (a short key phrase), `valid_for` (slice, full or both), and `blind` (true for questions written without looking at the chunks). Questions that the slice cannot answer but the full book can are marked so they change on the full run.
 
-The shown answer counts as correct when its status is `answer` or `see_page`, a cited PDF page is in `expected_pages`, and the key phrase appears in the quote (for `answer`) or in the raw page text (for `see_page`), ignoring case and extra spaces.
+The shown answer counts as correct when its status is `answer`, a cited PDF page is in `expected_pages`, and the key phrase appears in the quote, ignoring case and extra spaces.
 
 The script prints one pass/fail row per question, then:
 
 *   counts per category (answerable, near_miss, unanswerable, refusal, emergency);
-*   the **top-1 pass rate** over the answerable and near-miss questions valid for the index, with the number of `see_page` results shown separately so they cannot hide failures;
+*   the **top-1 pass rate** over the answerable and near-miss questions valid for the index;
 *   **hit@5** over the same questions, as a diagnostic;
-*   the **false-answer count** (an `answer` or `see_page` result for an unanswerable question; the run exits with an error if it is above zero);
+*   the **false-answer count** (an `answer` result for an unanswerable question; the run exits with an error if it is above zero);
 *   the **false-refusal and false-emergency counts**: questions that should have been answered (or have no answer in the book) that were refused or sent to the emergency reply;
 *   the results for the blind questions on their own line.
 
@@ -331,7 +346,7 @@ Everything generated stays under `data/`, which is git-ignored: the Chroma folde
 
 *   **Pros**: A short summary sentence reads more naturally than a fixed line.
 *   **Cons**: It is the only place a model would write prose, so it is the only place "never from model memory" could break. An unchecked summary can be wrong.
-*   **Reason for Rejection**: Rejected by author: v1 uses the fixed template "From <document>, p. <label> (PDF page <n>):". Mechanically checked generation could be revisited later.
+*   **Reason for Rejection**: Rejected by author: v1 uses the fixed template "From <document>, eBook p. <label> (PDF <n>):". Mechanically checked generation could be revisited later.
 
 ### Alternative E: An LLM classifier for refusals, from day one
 
@@ -351,11 +366,11 @@ Everything generated stays under `data/`, which is git-ignored: the Chroma folde
 *   **Cons**: Citations become ranges, the UI has to explain two labels per chunk, and running headers and footers between pages must be stripped first. Stripping is a guess that can remove real text.
 *   **Reason for Rejection**: Rejected by author: page-bounded chunks give one page per citation. The accepted cost is a passage cut at a page break, which is flagged with a "may continue" cue.
 
-### Alternative H: Show only "see page N" for every table-like chunk
+### Alternative H: Withhold the quote ("see page N") when a chunk has a placeholder and a dose (revised 2026-11-22)
 
-*   **Pros**: Safer, because no garbled table text is shown as an answer.
-*   **Cons**: Hides what may be a usable quote, and the extraction quality of this book's tables is not yet measured.
-*   **Reason for Rejection**: Rejected by author for v1: only table-like chunks that also contain a dose get "see page N". Other table-like chunks are quoted with a warning. This is revisited if the spike shows tables extract badly.
+*   **Pros**: Safer, because a dose that may be completed by a missing table is never shown on its own.
+*   **Cons**: Hides what may be a usable quote. The dose passage itself is in the text, and the missing table is only related material.
+*   **Reason for Rejection**: Rejected by author on 2026-11-22: the quote is shown with both notes (the dose note and "Related Table N-N is not in this PDF; full dosing may be there"). This replaces the first design's "see page N" path for table-like chunks with a dose, which assumed tables extract as garbled text. They are not in the PDF at all.
 
 ### Smaller decisions and the options not taken
 
@@ -375,6 +390,7 @@ Everything generated stays under `data/`, which is git-ignored: the Chroma folde
 *   **Security & Privacy.**
     *   Question text is never logged by default, because staff may type patient details despite the "not for real patient use" note. A local `CLINIC_DEBUG` flag, off by default, logs it for development. Logs stay under the git-ignored `data/` folder.
     *   The Merck Manual is a copyrighted publication. The PDF, the Chroma index, the extraction cache and the logs are never committed. Eval files hold page numbers and short key phrases only.
+    *   The PDF carries a licence watermark with a personal email address and a code on every page. Cleanup strips it. The real address and code are never written in code, tests, fixtures, logs, eval files or commits. Tests use invented values. An index-time check fails if any chunk contains the personal-use wording or an address-shaped string equal to the one that was stripped, read at run time. (revised 2026-11-22)
     *   In Milestone 1 all text stays on the machine. In Milestone 2, passages from the book are sent to Anthropic. That is acceptable only for local learning use.
     *   There is no login. The API listens on the local machine only. The Anthropic key (Milestone 2) comes from `.env` and is never written in code.
 *   **Safety limits.** The emergency and refusal rules are a best-effort first filter, not a guarantee. A question that passes them still gets only a stored passage or "no answer", so the app cannot write a diagnosis, but a stored passage can still read as advice for a question the rules missed. The UI says the rules are best-effort.
@@ -424,12 +440,12 @@ Conventions for every task: commands run from the repository root; Python is the
 | --- | --- |
 | `.gitignore` | Created first. Ignores `data/`, `.env`, `.venv/`, `__pycache__/`, `.pytest_cache/`, `.ruff_cache/`, `.DS_Store`. |
 | `spike/env_check.py` | Prints the Python version, whether `python3.12`, `python3.13` and `python3.14` exist, and the installed versions of pypdf, chromadb and the other approved libraries. |
-| `spike/common.py` | Shared helpers for the other scripts: opening the PDF, the fixed sample page indexes, the prototype cleanup and chunker, the draft dose and table checks, and reading `data/spike_labels.json`. |
+| `spike/common.py` | Shared helpers for the other scripts: opening the PDF, the fixed sample page indexes, the prototype cleanup (watermark and placeholder handling) and chunker, the draft dose check, and reading `data/spike_labels.json`. |
 | `spike/labels.py` | Reads the page label of every page and checks the anchors. Builds a tiny PDF with no page labels and prints what pypdf returns for it. |
 | `spike/extraction.py` | Reads the sample pages, counts empty pages, times extraction, and writes raw and cleaned text for the inspection pages to `data/cache/spike/`. |
 | `spike/embedder.py` | Loads Chroma's default embedder, prints its model name, tokenizer and input token limit, the first-run download size and time, and counts the tokens of prototype chunks. |
 | `spike/chroma_check.py` | Checks the installed Chroma's cosine setting, `upsert` behaviour, maximum batch size, telemetry setting and embedding-function interface, and prints distances for five sample queries. |
-| `spike/detectors.py` | Runs the draft dose, table and page-edge checks on labelled samples and prints miss and false-hit rates. Counts page-break cuts. |
+| `spike/detectors.py` | Runs the draft dose and page-edge checks on labelled samples and prints miss and false-hit rates, counts page-break cuts, and checks the placeholder pattern on the author's table pages and the whole book. |
 | `spike/slice_pick.py` | Scans the book for candidate page ranges and prints a proposal for the development slice. |
 | `docs/designs/spike_decisions.md` | The output. Required sections are listed below. |
 | `data/cache/spike/` | Generated sample text for inspection (git-ignored). |
@@ -448,16 +464,16 @@ The spike scripts are throwaway measurement scripts and not application code. Th
 1.  **Environment.** Check that `python3.12 --version` works. Create `.venv` with it and install the latest versions of pypdf, chromadb, fastapi, uvicorn, streamlit, httpx, pytest and ruff. Record `pip freeze`. *Pass:* chromadb installs and imports under 3.12. *If not:* record the failure, try the next newer Python, and ask the author before changing the project's Python version. If `python3.12` is missing, stop and ask. *Outcome (2026-11-22):* `python3.12` was missing; the author chose the installed Python 3.13 and said to fall back to `uv python install 3.12` only if chromadb or onnxruntime failed to install. They installed and imported on 3.13, so no fallback was needed.
 2.  **Page labels.** Print the label of every page. *Pass:* index 0 gives "i", index 10 gives "1", index 20 gives "11", and the last index gives "4104". Record what pypdf returns for a PDF with no labels (an empty string, a decimal number or an error). Detect "no labels" by checking for the `/PageLabels` key in the PDF's catalog (`/Root`), and record the result of that check for the real PDF and for the unlabelled test PDF. This check is the detection rule the code will use, whatever `page_labels` returns.
 3.  **Extraction.** Read the sample pages (de-duplicated, so up to 44) with pypdf's default extraction mode, and record the pypdf version and the Python version (the random sample depends on it). Record the number of empty pages and the seconds per page. *Pass:* no empty pages in the sample (any empty page is listed with its index).
-4.  **Paragraph detection.** On the inspection pages, compare two candidate rules: (A) blank lines mark paragraph breaks; (B) a line that ends a sentence and is followed by an indented or capitalized line marks a break. Read the pages with pypdf's default extraction mode first, and try layout mode only if rule B needs indentation that the default mode does not keep. Record which mode was used. For each rule, count paragraphs per page, and the author checks the result by eye against the page, counting wrong splits and wrong merges, and records the counts in `data/spike_labels.json`. *Pass:* the chosen rule makes at most 1 wrong split or merge per 10 paragraphs on the inspection pages. *If neither passes:* record "split by sentences only, no paragraph rule" and the reason.
-5.  **Cleanup rules.** On the inspection pages, list every line that ends in a hyphen and mark each as a word split by the line break (join) or a real hyphen (keep). List every character that Unicode normalization (NFC, NFKC) changes on pages that contain doses (for example "µ", superscripts, fractions, minus signs). *Pass:* a hyphen-join rule that classifies every listed case correctly, and a normalization choice that leaves every dose-related character unchanged. Record the exact rule and the form chosen.
+4.  **Paragraph detection.** On the inspection pages, compare two candidate rules: (A) blank lines mark paragraph breaks; (B) a line that ends a sentence and is followed by an indented or capitalized line marks a break. Read the pages with pypdf's default extraction mode first, and try layout mode only if rule B needs indentation that the default mode does not keep. Record which mode was used. For each rule, count paragraphs per page, and the author checks the result by eye against the page, counting wrong splits and wrong merges, and records the counts in `data/spike_labels.json`. *Pass:* the chosen rule makes at most 1 wrong split or merge per 10 paragraphs on the inspection pages. *If neither passes:* record "split by sentences only, no paragraph rule" and the reason. *Decision (author, 2026-11-22):* rule B is the paragraph rule, and a heading that stays attached to the paragraph that follows it is not counted as a wrong merge, because it helps retrieval. The eye-check counts are still recorded. Rule A cannot split paragraphs here (19 of 20 pages have no blank line).
+5.  **Cleanup rules.** On the inspection pages, list every line that ends in a hyphen and mark each as a word split by the line break (join) or a real hyphen (keep). List every character that Unicode normalization (NFC, NFKC) changes on pages that contain doses (for example "µ", superscripts, fractions, minus signs). *Pass:* a hyphen-join rule that classifies every listed case correctly, and a normalization choice that leaves every dose-related character unchanged. Record the exact rule and the form chosen. The cleanup rule list also includes removing the watermark and the page footer and joining the lines of a placeholder (measured in step 3; the watermark stripper is in `spike/common.py`). (revised 2026-11-22)
 6.  **Embedder and chunk size.** Load Chroma's default embedder. Record the model name, tokenizer, input token limit, download size and download time. Run a prototype chunker (minimum 500 and maximum 800 characters, split at the chosen paragraph rule, sentence ends at a period, question mark or exclamation mark followed by a capital letter) over the random sample, and count the tokens of every chunk with the embedder's tokenizer after turning the tokenizer's truncation off, so that chunks longer than the limit are counted at their full length. Before the first load, check whether the embedder model is already cached on this machine (reportedly under `~/.cache/chroma/onnx_models/`) and record the answer; the download size and time can only be measured if it is not. *Pass:* at most 5% of chunks exceed the token limit. *If more:* lower the maximum in steps of 100 characters (down to 300) until the share is at most 5%, or embed only a leading window of each chunk. The author decides which, and sets the window size, after seeing the numbers. *Fail:* if the share stays above 5% at a maximum of 300 characters and a leading window is not acceptable. Record the chosen minimum and maximum, or the window size.
 7.  **Chroma.** Record the Chroma version and, for that version: the way to create a collection with cosine distance, whether `upsert` with an existing id overwrites (write one id twice and compare counts), the maximum batch size, the way to turn telemetry off, and the shape of the embedding-function interface (write a fake embedder and make Chroma accept it). Print the distances for five sample queries against a small test collection built from the sample pages. *Pass:* cosine is configurable, `upsert` overwrites, and a fake embedder is accepted.
-8.  **Table, dose and page-edge detectors.**
+8.  **Placeholder, dose and page-edge checks.** (revised 2026-11-22)
     *   The author labels the ground-truth sets by reading the pages and records them in `data/spike_labels.json` as page indexes and short phrases, with no book text: 30 passages that contain doses, chosen from dosing pages the author found by browsing, and 30 passages that contain a number and a unit but no dose (fluid volumes, nutrients, lab values). Run the draft dose pattern against these sets. *Pass:* it misses at most 10% of the dose passages and flags at most 20% of the others. Record the final pattern text.
-    *   The author also labels 20 table-like and 20 prose chunks. Decide whether the table check reads raw page lines or cleaned text, and which thresholds work. *Pass:* it flags at least 80% of the table-like chunks and at most 10% of the prose chunks. Record the input text, the thresholds, and how often tables extract as garbled text.
-    *   The author labels the chunks that are first or last on a page as cut or not cut at the page edge (a chunk is cut when the sentence or list continues across the page break, judged by reading the neighbouring page), and marks which of the cut ones cut a dose or a list. *Pass:* at most 2% of dose-containing chunks are cut at a page edge. *If more:* record the rate, and the author decides the policy (for example showing only "see page N" for page-edge chunks that contain a dose).
+    *   *Placeholders (replaces the table-garble check).* Check the placeholder pattern, which works on text with line breaks collapsed, against the author's 5 table pages (every page must give at least one match), against the whole book (step 3 found 872 table placeholders on 743 pages and 213 figure placeholders), and against the bracketed in-text cross-reference with no title (it must not match). Check also that cleanup joins a placeholder that pypdf splits across lines into one line. *Pass:* every table page matches, the whole-book counts match step 3, and the look-alike does not match. Record the final pattern text.
+    *   The author labels the chunks that are first or last on a page as cut or not cut at the page edge (a chunk is cut when the sentence or list continues across the page break, judged by reading the neighbouring page), and marks which of the cut ones cut a dose or a list. *Pass:* at most 2% of dose-containing chunks are cut at a page edge. *If more:* record the rate, and the author decides the policy (for example adding a stronger note for page-edge chunks that contain a dose).
 9.  **Time and size.** Time the embedding of the sample pages' chunks. Extrapolate to 4,114 pages and show the arithmetic: pages, characters per page, chunks per page, chunk count, embedding time, and the size of the Chroma folder. Record the cache size.
-10. **Slice proposal.** Propose 4 to 6 page ranges of about 40 pages each, about 200 pages in total. The proposal must contain ordinary prose, a table-heavy region, a dosing passage, an emergency-related section, and at least two topics that overlap in different chapters. List the 1-based PDF pages and the reason for each range.
+10. **Slice proposal.** Propose 4 to 6 page ranges of about 40 pages each, about 200 pages in total. The proposal must contain ordinary prose, a region with many table placeholders, a dosing passage, an emergency-related section, and at least two topics that overlap in different chapters. List the 1-based PDF pages and the reason for each range.
 11. **Write the decisions record** with every section below filled in. Each section is written when its step completes, and this step checks that none is missing. A value that could not be measured is written as "not measured" with the reason. `spike_decisions.md` is committed, so it holds page indexes and short phrases only, and no book text.
 
 **Required sections of `docs/designs/spike_decisions.md`:**
@@ -469,7 +485,7 @@ The spike scripts are throwaway measurement scripts and not application code. Th
 5.  Cleanup rules and Unicode normalization form (step 5).
 6.  Embedder name, token limit, chunk minimum and maximum or leading-window size (step 6).
 7.  Chroma version, cosine setting, `upsert`, batch size, telemetry setting, fake-embedder interface (step 7).
-8.  Dose pattern, table input and thresholds, page-edge rule and rates (step 8).
+8.  Dose pattern, placeholder pattern, page-edge rule and rates (step 8).
 9.  Time, chunk count and size estimates (step 9).
 10. Slice ranges proposed (step 10).
 11. Gate decision.
@@ -486,14 +502,14 @@ These contracts hold whatever the spike finds. Names are fixed here. The values 
 
 #### Settings (`app/config.py`)
 
-A frozen dataclass `Settings` with these fields: `pdf_path`, `doc_name`, `chroma_dir`, `cache_dir`, `log_path`, `scope` (`"slice"` or `"full"`), `slice_ranges` (a tuple of inclusive 1-based PDF page ranges), `chunk_min_chars`, `chunk_max_chars`, `abbreviations`, `top_k`, `cutoff`, `table_*` thresholds, `cleanup_version`, `embedder_name`, `chroma_batch_size`, `question_max_chars`, `api_url`, `debug`.
+A frozen dataclass `Settings` with these fields: `pdf_path`, `doc_name`, `chroma_dir`, `cache_dir`, `log_path`, `scope` (`"slice"` or `"full"`), `slice_ranges` (a tuple of inclusive 1-based PDF page ranges), `chunk_min_chars`, `chunk_max_chars`, `abbreviations`, `top_k`, `cutoff`, `cleanup_version`, `embedder_name`, `chroma_batch_size`, `question_max_chars`, `api_url`, `debug`.
 
 | Function | Returns |
 | --- | --- |
 | `load_settings()` | A `Settings`. Reads `CLINIC_SCOPE` (default `slice`; the active scope for the index command, the eval and the API) and `CLINIC_DEBUG` (off unless set to 1) from the environment. Values come from `spike_decisions.md` where marked. |
 | `page_indexes(settings, page_count)` | The 0-based indexes in the active scope: all pages for `full`, the ranges for `slice`. |
 | `pdf_sha256(path)` | The SHA-256 of the file as 64 hex characters. |
-| `settings_hash(settings, pdf_hash)` | The first 8 hex characters of the SHA-256 of a JSON string with sorted keys and UTF-8 text, built from: the PDF hash, chunk minimum and maximum, cleanup version, abbreviation list, table thresholds, embedder name, and (slice scope only) the slice ranges. |
+| `settings_hash(settings, pdf_hash)` | The first 8 hex characters of the SHA-256 of a JSON string with sorted keys and UTF-8 text, built from: the PDF hash, chunk minimum and maximum, cleanup version, abbreviation list, embedder name, and (slice scope only) the slice ranges. |
 | `collection_name(settings, pdf_hash)` | `merck19_<scope>_<settings hash>`. |
 
 Defaults and paths: `data/chroma/`, `data/cache/pages_<scope>.jsonl`, `data/logs/ask.jsonl`, `question_max_chars` 1000, `api_url` `http://127.0.0.1:8000`. The settings are read from the shell environment only. A `.env` file is not loaded in Milestone 1.
@@ -502,13 +518,13 @@ Defaults and paths: `data/chroma/`, `data/cache/pages_<scope>.jsonl`, `data/logs
 
 *   **Page record** (`extract.Page`): `pdf_index` (int, 0-based), `label` (str), `raw_text` (str), `failed` (bool).
 *   **Raw-page cache** (`data/cache/pages_<scope>.jsonl`): one JSON object per line with `pdf_index`, `label` and `text`, UTF-8, sorted by `pdf_index`. One file per scope, so a slice run never overwrites the full-book cache. Each index run rewrites the file for its scope.
-*   **Chunk record** (`index.Chunk`): `id` (str), `text` (str, cleaned), `pdf_index` (int), `page_label` (str), `table_flag` (bool), `continues_prev` (bool), `continues_next` (bool).
+*   **Chunk record** (`index.Chunk`): `id` (str), `text` (str, cleaned), `pdf_index` (int), `page_label` (str), `continues_prev` (bool), `continues_next` (bool).
 *   **Chunk id:** `<first 12 hex characters of the PDF hash>:<pdf index>:<chunk number>`, chunk number counted from 0 within the page.
-*   **Chroma record:** `id` as above; `document` is the cleaned text; metadata keys are `doc_name`, `pdf_index`, `page_label`, `table_flag`, `continues_prev`, `continues_next`, `chunk_no`.
-*   **Hit** (`search.Hit`): `id`, `text`, `doc_name`, `pdf_index`, `page_label`, `table_flag`, `continues_prev`, `continues_next`, `distance` (float).
+*   **Chroma record:** `id` as above; `document` is the cleaned text; metadata keys are `doc_name`, `pdf_index`, `page_label`, `continues_prev`, `continues_next`, `chunk_no`.
+*   **Hit** (`search.Hit`): `id`, `text`, `doc_name`, `pdf_index`, `page_label`, `continues_prev`, `continues_next`, `distance` (float).
 *   **Verdict** (`policy.Verdict`): `kind` (`ok`, `emergency` or `refused`), `rule_name` (str or none), `reason_code` (str or none). It has no field for the matched text, so matched text cannot reach the log or the trace.
 *   **Reason codes:** `emergency_first_person`, `emergency_current_patient`, `symptom_diagnosis`, `patient_specific`.
-*   **Response models** (Pydantic, in `ask.py`): `Status` (`answer`, `see_page`, `no_answer`, `refused`, `emergency`, `unavailable`); `Citation` (`doc_name`, `page_label`, `pdf_page`); `TraceHit` (`id`, `distance`, `page_label`, `pdf_page`); `Trace` (`rule_name`, `reason_code`, `hits` as a list of `TraceHit`, `cutoff`, `question_chars`); `AskResponse` (`status`, `request_id` as a uuid4 hex string, `framing`, `quote`, `message`, `raw_page_text`, `citation`, `warnings` as a list drawn from `table`, `dose`, `continues_next`, `continues_prev`, `reason_code`, `trace`). `pdf_page` is `pdf_index` plus 1.
+*   **Response models** (Pydantic, in `ask.py`): `Status` (`answer`, `no_answer`, `refused`, `emergency`, `unavailable`); `Citation` (`doc_name`, `page_label`, `pdf_page`); `PlaceholderInfo` (`kind` as `Table` or `Figure`, `id` such as `171-4`, `title`); `TraceHit` (`id`, `distance`, `page_label`, `pdf_page`); `Trace` (`rule_name`, `reason_code`, `hits` as a list of `TraceHit`, `cutoff`, `question_chars`); `AskResponse` (`status`, `request_id` as a uuid4 hex string, `framing`, `quote`, `message`, `raw_page_text`, `citation`, `warnings` as a list drawn from `placeholder`, `dose`, `print_refs`, `continues_next`, `continues_prev`, `placeholders` as a list of `PlaceholderInfo`, `reason_code`, `trace`). `pdf_page` is `pdf_index` plus 1.
 *   **Log record** (one JSON line in `data/logs/ask.jsonl`): `time`, `request_id`, `status`, `rule_name`, `reason_code`, `hits` (id, distance, page_label), `cutoff`, `question_chars`, and `question` only when `debug` is on. Matched text is never logged.
 *   **Health response:** `{"index_ready": bool, "collection": str or null, "chunks": int, "scope": str}`.
 *   **Question file** (`tests/questions.json`): a JSON array of objects with `id` (str), `question` (str), `category` (`answerable`, `near_miss`, `unanswerable`, `refusal` or `emergency`), `expected_status` (`answer` for answerable and near_miss, `no_answer` for unanswerable, `refused` for refusal, `emergency` for emergency), `expected_pages` (list of 1-based PDF pages, empty for the last three categories), `must_contain` (a short key phrase, empty for those categories), `valid_for` (`slice`, `full` or `both`) and `blind` (bool). `tests/offbook_questions.json` is a JSON array of objects with `id` and `question`.
@@ -518,8 +534,8 @@ Defaults and paths: `data/chroma/`, `data/cache/pages_<scope>.jsonl`, `data/logs
 | File | Public interface | Notes |
 | --- | --- | --- |
 | `app/config.py` | `Settings`, `load_settings`, `page_indexes`, `pdf_sha256`, `settings_hash`, `collection_name` | As above. |
-| `app/extract.py` | `Page`; `read_pages(pdf_path, indexes) -> Iterator[Page]`; `page_label(reader, index) -> str`; `clean_text(raw) -> str`; `looks_like_table(text) -> bool`; `contains_dose(text) -> bool`; `page_edge_flags(chunk_text, first_on_page, last_on_page) -> (bool, bool)`; `load_cache(path) -> dict[int, str]` | `read_pages` yields a `Page` with `failed=True` and empty text when a page raises, and prints one line to the console. `page_label` returns `""` when the PDF has no labels, using the check recorded by the spike. The rules for cleanup, table, dose and page-edge come from the spike. `load_cache` returns raw page text by `pdf_index`. |
-| `app/index.py` | `Chunk`; `IndexReport`; `split_paragraphs(clean_page) -> list[str]`; `split_sentences(paragraph, abbreviations) -> list[str]`; `chunk_page(clean_page, min_chars, max_chars, abbreviations) -> list[str]`; `build_chunks(page, pdf_hash, settings) -> list[Chunk]`; `write_cache(pages, path)`; `index_pdf(settings, client, embedding_function, rebuild) -> IndexReport`; `main(argv) -> int` | Command: `python -m app.index [--rebuild]`. There is no `--scope` or `--pages` option: the scope and the slice ranges come from the settings. `IndexReport` holds `pages_read`, `pages_failed`, `pages_empty`, `chunks_written`, `chunks_table_flagged`, `chunks_under_min` and `other_collections` (names of other `merck19_*` collections). Writing uses `upsert` in batches of `chroma_batch_size`. It exits with a clear message if the PDF is missing. |
+| `app/extract.py` | `Page`; `Placeholder`; `read_pages(pdf_path, indexes) -> Iterator[Page]`; `page_label(reader, index) -> str`; `clean_text(raw) -> str`; `find_placeholders(text) -> list[Placeholder]`; `contains_dose(text) -> bool`; `has_print_references(text) -> bool`; `strip_watermark(raw) -> str`; `strip_footer(lines, label) -> list[str]`; `page_edge_flags(chunk_text, first_on_page, last_on_page) -> (bool, bool)`; `load_cache(path) -> dict[int, str]` | `read_pages` yields a `Page` with `failed=True` and empty text when a page raises, and prints one line to the console. `page_label` returns `""` when the PDF has no labels, using the check recorded by the spike. The rules for cleanup, dose and page-edge come from the spike. `Placeholder` holds `kind`, `id` and `title`. `clean_text` calls `strip_watermark` and `strip_footer` and joins the lines of a table or figure placeholder; `find_placeholders` works on text with line breaks collapsed. `load_cache` returns raw page text by `pdf_index`. |
+| `app/index.py` | `Chunk`; `IndexReport`; `split_paragraphs(clean_page) -> list[str]`; `split_sentences(paragraph, abbreviations) -> list[str]`; `chunk_page(clean_page, min_chars, max_chars, abbreviations) -> list[str]`; `build_chunks(page, pdf_hash, settings) -> list[Chunk]`; `write_cache(pages, path)`; `index_pdf(settings, client, embedding_function, rebuild) -> IndexReport`; `main(argv) -> int` | `split_paragraphs` applies paragraph rule B (author, 2026-11-22): a line that ends a sentence, followed by a line that starts with a capital letter or a bullet, ends a paragraph, and a heading stays with the paragraph that follows it. Command: `python -m app.index [--rebuild]`. There is no `--scope` or `--pages` option: the scope and the slice ranges come from the settings. `IndexReport` holds `pages_read`, `pages_failed`, `pages_empty`, `chunks_written`, `chunks_with_placeholders`, `chunks_under_min` and `other_collections` (names of other `merck19_*` collections). Writing uses `upsert` in batches of `chroma_batch_size`. It exits with a clear message if the PDF is missing. |
 | `app/search.py` | `Hit`; `open_collection(settings, pdf_hash, client, embedding_function) -> Collection or None`; `search(collection, question_text, top_k) -> list[Hit]`; `within_cutoff(hits, cutoff) -> Hit or None` | `open_collection` returns `None` when no collection has the expected name or it holds no chunks. `search` applies no cutoff, so calibration sees raw distances. `within_cutoff` returns the first hit when its distance is at or below the cutoff, and `None` for an empty list. |
 | `app/policy.py` | `Verdict`; `normalize_question(q) -> str`; `check_question(q) -> Verdict`; `refusal_message(reason_code) -> str`; `build_framing(label, pdf_page) -> str`; message constants | Rules are written by the implementer (see the acceptance list below). `check_question` runs emergency rules first. `normalize_question` also turns curly apostrophes into straight ones. |
 | `app/ask.py` | `Status`, `Citation`, `TraceHit`, `Trace`, `AskResponse`; `ask(question, collection, settings, raw_pages=None) -> AskResponse`; `warnings_for(hit) -> list[str]`; `log_trace(response, settings) -> None` | See "The ask() contract". |
@@ -535,7 +551,7 @@ Defaults and paths: `data/chroma/`, `data/cache/pages_<scope>.jsonl`, `data/logs
 2.  Run `check_question`. On `emergency` or `refused`, return that status with the fixed message. This happens even when `collection` is `None`, so an emergency question is never answered with "rebuild the index".
 3.  If `collection` is `None`, return `unavailable` with the fixed message.
 4.  Search for the top-k hits and apply the cutoff. If no hit passes, return `no_answer`.
-5.  Build the answer from the best hit: `see_page` if the hit is table-flagged and contains a dose, otherwise `answer`. Add the framing, citation, warnings and, when `raw_pages` is present, the raw page text for the cited page.
+5.  Build the answer from the best hit as an `answer`. Add the framing, citation, warnings (placeholder, dose, print-reference and page-edge notes, each worked out from the chunk text) and,  when `raw_pages` is present, the raw page text for the cited page.
 6.  Write the log line (best effort: a failure is caught and one console warning is printed, and the answer is unchanged) and return.
 
 `ask()` does not validate the question length. The API does.
@@ -587,13 +603,13 @@ Matched text never reaches the log or the trace. A test asserts that a log line 
 | Top-k | 5 | author |
 | Distance cutoff | 0.5 (cosine distance; a placeholder until calibrated) | calibration (Task 10) |
 | Question length limit | 1,000 characters | fixed |
-| Slice ranges, chunk minimum and maximum, abbreviation list additions, table thresholds, dose pattern, page-edge rule, cleanup version, embedder name, Chroma batch size | none yet | from the spike (`spike_decisions.md`) |
+| Slice ranges, chunk minimum and maximum, abbreviation list additions, dose pattern, page-edge rule, cleanup version, embedder name, Chroma batch size | none yet | from the spike (`spike_decisions.md`) |
 
-Starting values the design assumed before the spike, kept for comparison with the measured ones: chunk size 500 to 800 characters, abbreviations "Dr", "e.g", "i.e", "approx", "vs", "Fig", "No", table flag at more than 50% of lines under 25 characters or more than 25% digits.
+Starting values the design assumed before the spike, kept for comparison with the measured ones: chunk size 500 to 800 characters, abbreviations "Dr", "e.g", "i.e", "approx", "vs", "Fig", "No".
 
 ### Phase 2: fixed message text (constants in `app/policy.py`)
 
-Wording is for the author to approve. `{where}` stands for "p. {label} (PDF page {n})", or "PDF page {n}" when the label is empty, so no message ever shows an empty label.
+Wording is for the author to approve. `{where}` stands for "eBook p. {label} (PDF {n})", or "PDF {n}" when the label is empty, so no message ever shows an empty label.
 
 *   **Framing line:** "From Merck Manual 19th ed., {where}:"
 *   **Not medical advice (shown on every answer and in the page footer):** "Not medical advice. This is a reference lookup for staff. It does not replace a clinician."
@@ -602,8 +618,9 @@ Wording is for the author to approve. `{where}` stands for "p. {label} (PDF page
 *   **Refusal, patient_specific:** "I can't give advice about a particular patient. I can look up what the book says on a topic, with the page, so a clinician can check it."
 *   **Emergency:** "If this is an emergency, contact a clinician or emergency services now. This tool cannot assist during an emergency."
 *   **Unavailable (authoritative text):** "The lookup is not available: the index was not found or was built with different settings. Rebuild it with python -m app.index and restart the API. The book may still contain an answer."
-*   **See page (table with a dose):** "This passage looks like a table that contains doses, and the text may be garbled. See {where} in the book. The raw page text is available below."
-*   **Table warning:** "Table text may be garbled. Check the book at {where}."
+*   **Placeholder note:** "This is in {kind} {id}, which is not in this PDF. Check the book at {where}." (revised 2026-11-22)
+*   **Placeholder and dose note (shown in addition to the dose warning):** "Related {kind} {id} is not in this PDF; full dosing may be there. Check the book at {where}." (revised 2026-11-22)
+*   **Print references note:** "Page numbers inside this passage (such as 'see p. 375') are print-book pages and do not match this PDF's pages." (revised 2026-11-22)
 *   **Dose warning:** "Quoted from the book. Verify against current labeling."
 *   **Continues next:** "This passage may continue on the next page. Check the book at {where}."
 *   **Continues previous:** "This passage may continue from the previous page. Check the book at {where}."
@@ -633,13 +650,13 @@ Phase 2 tasks are finalized after the Phase 1 gate passes. For each task: the fi
 *   **`STATUS.md` template** (for re-creating the file if it is missing): headings `Done`, `In progress`, `Next`, `Blockers / decisions`, `Log`; `Log` holds one dated line per task; each task replaces `In progress` and `Next` and appends one log line.
 *   **`.env.example`:** `CLINIC_DEBUG=0`, `CLINIC_SCOPE=slice` and `CLINIC_API_URL=http://127.0.0.1:8000`, with a note that the variables must be exported in the shell because no `.env` loader is installed.
 *   **Exit check:** `pytest tests/test_config.py` passes; `ruff check .` is clean; `python -c "import app.config"` runs.
-*   **Notes carried over:** M11 (state in the README that `.env` is not loaded and the variables are exported in the shell; `requirements.txt` includes transitive pins from `pip freeze`); M15 (this task fills the spike values into `app/config.py`: chunk sizes, embedder name, batch size, table thresholds, the approved slice ranges); nits: `.gitignore` already covers `.DS_Store`, the README says commands run from the repository root, the log file name is the `log_path` setting; the compile check is `python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt`.
+*   **Notes carried over:** M11 (state in the README that `.env` is not loaded and the variables are exported in the shell; `requirements.txt` includes transitive pins from `pip freeze`); M15 (this task fills the spike values into `app/config.py`: chunk sizes, embedder name, batch size, the approved slice ranges); nits: `.gitignore` already covers `.DS_Store`, the README says commands run from the repository root, the log file name is the `log_path` setting; the compile check is `python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt`.
 
 #### Task 2: Extraction
 
 *   **Files:** `app/extract.py`, `tests/test_extract.py`, `tests/test_realpdf.py`.
 *   **Exit check:** `pytest tests/test_extract.py` passes; `pytest -m realpdf` passes the label anchors (index 0 gives "i", index 10 gives "1", index 20 gives "11") and finds text on sampled pages.
-*   **Notes carried over:** M17 (cleanup edge cases: a real hyphen at a line end such as "well-known" or "beta-blocker" is kept, a split word is joined, dose symbols such as "µ" survive, a page that raises is skipped and counted, the empty-label case); nit: the dose check lives in `extract.py`, so `ask.py` imports `extract` and therefore pypdf indirectly. The "only files that touch pypdf import it" rule is read as "only `extract.py` imports pypdf directly".
+*   **Notes carried over:** M17 (cleanup edge cases: a made-up watermark and footer are removed, using invented values and never the real address or code; a placeholder split across lines is joined into one line; a real hyphen at a line end such as "well-known" or "beta-blocker" is kept, a split word is joined, dose symbols such as "µ" survive, a page that raises is skipped and counted, the empty-label case); nit: the dose check lives in `extract.py`, so `ask.py` imports `extract` and therefore pypdf indirectly. The "only files that touch pypdf import it" rule is read as "only `extract.py` imports pypdf directly".
 
 #### Task 3: Chunker and indexing
 
@@ -662,7 +679,7 @@ Phase 2 tasks are finalized after the Phase 1 gate passes. For each task: the fi
 #### Task 6: The answer path
 
 *   **Files:** `app/ask.py`, `tests/test_ask.py`.
-*   **Exit check:** `pytest tests/test_ask.py` passes (each status, the order of checks including emergency with `collection=None`, quote equal to the stored chunk text, `see_page` for a table with a dose, no question text in default logs, a failing log write leaves the answer unchanged); a call to `ask()` on the slice index returns an answer.
+*   **Exit check:** `pytest tests/test_ask.py` passes (each status, the order of checks including emergency with `collection=None`, quote equal to the stored chunk text, a chunk with a placeholder and a dose returns an answer with both notes and its quote, no question text in default logs, a failing log write leaves the answer unchanged); a call to `ask()` on the slice index returns an answer.
 *   **Notes carried over:** M17 (the framing and warnings for an empty label); M16 (`ask()` is called directly by eval and does not apply the question length limit).
 
 #### Task 7: Question handoff (the author's task)
@@ -682,7 +699,7 @@ Phase 2 tasks are finalized after the Phase 1 gate passes. For each task: the fi
 #### Task 9: API and UI
 
 *   **Files:** `app/main.py`, `ui/streamlit_app.py`, `tests/test_main.py`, `tests/test_ui.py`.
-*   **Exit check:** `pytest tests/test_main.py tests/test_ui.py` passes; with the API and UI started by the commands above, one question of each type (lookup, no answer, refusal, emergency, table with a dose, page-edge passage) shows the right box and the "Why" panel.
+*   **Exit check:** `pytest tests/test_main.py tests/test_ui.py` passes; with the API and UI started by the commands above, one question of each type (lookup, no answer, refusal, emergency, placeholder with a dose, page-edge passage) shows the right box and the "Why" panel.
 *   **Notes carried over:** M8 (the UI's handling of a 422 response; whitespace-only input; the UI's behaviour when `/health` fails; whether the "not medical advice" note also shows on non-answer statuses); M17 (empty and over-long question, `/health` shape, startup with a missing collection).
 
 #### Task 10: Tuning and the full book
