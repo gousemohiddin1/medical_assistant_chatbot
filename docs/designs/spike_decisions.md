@@ -1,7 +1,7 @@
 # Spike decisions
 
 * **Design:** `docs/designs/clinic_reference_assistant.md`, "Phase 1: the spike"
-* **Status:** in progress. Step 1 of 11 is done. Sections 2 to 11 are filled in as their steps complete.
+* **Status:** in progress. Steps 1 and 2 of 11 are done. Sections 3 to 11 are filled in as their steps complete.
 * **Rule:** this file is committed, so it holds page indexes and short phrases only, never book text. Anything not measured is written as "not measured" with the reason.
 
 ## 1. Python and library versions (step 1)
@@ -141,7 +141,14 @@ yarl==1.25.1
 
 ## 2. Page-label behaviour, including the unlabelled case (step 2)
 
-Not yet measured: step 2 has not run.
+* **Script and date:** `spike/labels.py`, run 2026-11-22 with pypdf 7.1.1. Output saved (git-ignored) in `data/cache/spike/step2_labels.txt`.
+* **Result: pass.** The page count is 4,114 and all four anchors match: index 0 gives "i", index 10 gives "1", index 20 gives "11", and index 4113 gives "4104".
+* **Label kinds:** 10 roman-numeral labels (indexes 0 to 9) and 4,104 decimal labels (indexes 10 to 4113). No other kinds, no empty labels, and no label is used by more than one page.
+* **Offset:** one single run covers all decimal labels (indexes 10 to 4113). The PDF page (counting from 1) equals the printed page plus 10, so the 0-based index equals the printed page plus 9. There are no gaps or changes of offset, including in the appendices and the index at the back.
+* **The real PDF has the `/PageLabels` key** in its catalog.
+* **Unlabelled test PDF** (3 blank pages built with pypdf): the `/PageLabels` key is **absent**, and `reader.page_labels` returns `['1', '2', '3']`. It returns decimal strings. It does not return empty strings and does not raise.
+* **Decision:** "no labels" is detected by checking for the `/PageLabels` key in the catalog (`"/PageLabels" in reader.trailer["/Root"]`), never from the label values, because the label values look like real labels when the key is missing. When the key is absent, the code returns an empty label for every page and the UI shows "PDF page N" only. This matches the design's `page_label` contract, which returns an empty string when the PDF has no labels.
+* **Not measured:** nothing in this step.
 
 ## 3. Extraction results (step 3)
 
