@@ -1,7 +1,7 @@
 # Spike decisions
 
 * **Design:** `docs/designs/clinic_reference_assistant.md`, "Phase 1: the spike"
-* **Status:** in progress. Steps 1 and 2 of 11 are done. Sections 3 to 11 are filled in as their steps complete.
+* **Status:** in progress. Steps 1 to 3 of 11 are done, and step 4 is waiting for the author's eye check. Sections 4 to 11 are filled in as their steps complete.
 * **Rule:** this file is committed, so it holds page indexes and short phrases only, never book text. Anything not measured is written as "not measured" with the reason.
 
 ## 1. Python and library versions (step 1)
@@ -147,20 +147,78 @@ yarl==1.25.1
 * **Offset:** one single run covers all decimal labels (indexes 10 to 4113). The PDF page (counting from 1) equals the printed page plus 10, so the 0-based index equals the printed page plus 9. There are no gaps or changes of offset, including in the appendices and the index at the back.
 * **The real PDF has the `/PageLabels` key** in its catalog.
 * **Unlabelled test PDF** (3 blank pages built with pypdf): the `/PageLabels` key is **absent**, and `reader.page_labels` returns `['1', '2', '3']`. It returns decimal strings. It does not return empty strings and does not raise.
+* **Citation wording:** see the proposal under Finding 3 in section 3 ("eBook p. N (PDF M)").
 * **Decision:** "no labels" is detected by checking for the `/PageLabels` key in the catalog (`"/PageLabels" in reader.trailer["/Root"]`), never from the label values, because the label values look like real labels when the key is missing. When the key is absent, the code returns an empty label for every page and the UI shows "PDF page N" only. This matches the design's `page_label` contract, which returns an empty string when the PDF has no labels.
 * **Not measured:** nothing in this step.
 
 ## 3. Extraction results (step 3)
 
-Not yet measured: step 3 has not run.
+* **Scripts and date:** `spike/extraction.py` and `spike/common.py`, run 2026-11-22 with Python 3.13.7 and pypdf 7.1.1. Extraction mode: pypdf's default (`extract_text()` with no arguments). Output saved (git-ignored) in `data/cache/spike/step3_extraction.txt`.
+* **Sample:** 44 pages (the 40 random indexes from `random.Random(1)`, plus indexes 0, 10, 20 and 4113; none of these collided with the random 40).
+* **Result: pass.** In the sample there are 0 empty pages, 0 near-empty pages (under 100 non-space characters) and 0 pages that failed to extract.
+* **Speed (sample):** mean 0.032 s per page, median 0.034 s, slowest 0.062 s.
+* **Whole book (4,114 pages):** 165.4 s in total, 0.040 s per page (about 2.8 minutes). 0 empty pages, 0 near-empty pages, 0 failed pages. The design's earlier estimate was "about 2 minutes", so the measured time is about 40% longer.
+* **Inspection pages** (indexes, 0-based; 20 pages):
+  * *First 10 drawn from the random sample* (taken in draw order, which spreads them across the book; the design wording "in index order" could also be read as the 10 lowest indexes, which would sit at the front of the book): 1100, 516, 2089, 965, 4058, 3682, 3868, 3109, 1719, 768.
+  * *Dosing pages chosen by the author by reading pages* (not with the dose pattern): 1805, 1269, 2416, 2068, 3547.
+  * *Table pages chosen by the author by reading pages* (not with the table detector): 1807, 2415, 2054, 1259, 2235.
+  * **Change to the plan, by the author (2026-11-22):** the plan's "5 pages with the highest share of digits" is replaced by the author's table pages. The digit-share ranking picked only pages of the back-of-book subject index (indexes 3706 to 4096, entries of topic names followed by page numbers), not tables.
+  * The ground-truth labels live in `data/spike_labels.json` (git-ignored; page indexes and short phrases only).
+* **Early observation (one inspected page, not a step 4 measurement):** random-sample page index 1100 has 63 lines, no blank lines, and bullet characters ("•") at the start of some lines. If blank lines are absent across the book, paragraph rule A (blank lines mark breaks) cannot work with the default mode. Step 4 measures this properly.
+* **Draft cleanup v0** (used only for the inspection text): joins a word split by a hyphen at a line end when the next line starts in lowercase, and collapses runs of spaces. It does not join lines, normalize Unicode or touch paragraph breaks. It also joins real hyphens at a line end; step 5 is meant to find those cases.
+* **Files written (git-ignored, under `data/cache/spike/`):** raw and draft-cleaned text for 15 pages, `inspection_pages.json` (group names and indexes), and `page_stats.json` (per page: index, label, non-space characters, digit share, failed; 356 KB).
+* **Not measured:** nothing in this step. Findings 1 to 3 below were checked after the author reported them.
+
+### Verified findings (the author's observations, checked 2026-11-22)
+
+Checked with `spike/findings.py` over the cached text of all 4,114 pages. Output (counts only, git-ignored): `data/cache/spike/step3_findings.txt`.
+
+**Finding 1: tables are not in this PDF. Confirmed, with a corrected count.**
+
+* **743 pages** (18% of the book) contain a table placeholder, not the author's estimate of about 711. There are **872 placeholders** and 872 distinct table ids, up to 7 on one page.
+* All 872 "Table N-N." captions in the whole book sit inside a placeholder. No caption appears anywhere with table content.
+* The placeholder is split across lines by pypdf: a line holding only an opening bracket, then the caption line, then a line with the title and the closing bracket. Detection must collapse whitespace first.
+* **Figures are the same.** 213 placeholders of the form "[Fig. N-N. Title]" also carry no content.
+* One look-alike is not a placeholder: an in-text bracketed cross-reference with no title (for example "[ Table 281-1 ]" on index 3010).
+* No dense numeric content outside the back-of-book index region: the highest digit share before index 3690 is 17.8% on index 3674 (label 3665, back matter), then 11.6% and 9.1%.
+* The author's 5 table pages each hold 1 or 2 placeholders (indexes 1807, 2415, 2054, 1259: one each; 2235: two). The author's 5 dosing pages hold none, as expected.
+* **Approved by the author on 2026-11-22 and applied to the design:** replace the table-garble flag and its thresholds with placeholder detection. A chunk is flagged when its text contains a table placeholder, found by a regular expression on whitespace-collapsed text. The answer then says that the passage refers to Table N-N, which is not in this PDF, and to check the book at the page. Step 8's table detector measurement becomes a regular-expression check (recall on the 5 table pages and the 872 placeholders, false hits on look-alikes) instead of labelled sets and thresholds.
+* **Final form (author, 2026-11-22):** the check covers tables **and** figures. The answer says "This is in Table/Figure N-N, which is not in this PDF". A chunk with a placeholder and a dose is quoted with **both** notes (the dose note and "Related Table N-N is not in this PDF; full dosing may be there"). It is not withheld, so the design's stricter "see page N" path and the `see_page` status are removed.
+
+**Finding 2: every page carries a watermark. Confirmed, and it has one more part than reported.**
+
+* On all 4,114 pages the end of the text has the same parts, in this order: a line holding only an email address; a code line; a "personal use" line that repeats the same address; a notice line of legal wording; then a blank line. There is one distinct address and one distinct code in the whole file.
+* `strip_watermark` (in `spike/common.py`) removes all of it: 177 to 178 characters per page. After stripping, **0 of 4,114 pages** show any watermark wording, the address or the code.
+* The address and the code appear in **0 files** of the working tree outside `data/` and `.venv/`, in **0** spike output logs, and in **0 files** of the 2 commits in the git history (searched with values read at run time and never printed).
+* They are present in the local caches under `data/` (`pages_raw.jsonl` and the `raw_*.txt` inspection dumps), which hold raw text by design and are git-ignored. The `clean_*.txt` dumps are stripped.
+* **Approved by the author on 2026-11-22 (cleanup and tests):** Phase 2's cleanup removes the watermark before chunking. Add an index-time check that fails if any chunk contains the personal-use wording or an address-shaped string equal to the one stripped, and a test that no log record, eval file or response contains it.
+* **Decided by the author on 2026-11-22:** the generic wording in committed stripping code is fine. The email address and the code must never appear in code, tests, fixtures or commits (tests use invented values).
+
+**Running footer (observation for step 5).** After the watermark is removed, 4,104 of 4,114 pages (all except the 10 roman-numeral pages) end with a footer of the book title, the chapter title and the eBook page number. The page label appears among the last four lines on the same 4,104 pages. Cleanup should strip the footer, because it adds noise to chunks and repeats the page number.
+
+**Finding 3: in-text page references use print-book pages. Confirmed, and the gap is not constant.**
+
+* The text has 2,759 "p. N" or "pp. N" references on 1,657 pages (40% of pages).
+* The author's example holds: the text on label 1797 says "Fibromyalgia on p. 375", and the first pages that contain the word in the body are labelled 466, 467 and 470 (a gap of 91).
+* Of 117 references that name their topic ("See also TOPIC on p. N"), **0** have the topic at the top of the page labelled N. So the references do not use this PDF's labels.
+* **The gap between the printed number and the label is not a fixed offset.** For the references where the topic appears at the top of a later page (67 references), the median gap is 78 when the printed page is below 500, 129 for 500 to 1499, 153 for 1500 to 2499, and 150 from 2500 up. Around print page 300 to 520 the sampled gaps are 81 to 97, which fits the author's 91. The heuristic is noisy, but the trend is clear. **No constant can convert a printed reference to a PDF label**, so the app must not try.
+* **Approved by the author on 2026-11-22 and applied to the design:** citations read "eBook p. N (PDF M)", where N is the page label and M the PDF page. Add a fixed note when a quoted chunk contains a "p. N" reference: page references inside the quote are print-book pages and do not match this PDF's pages. 40% of pages contain such references, so how often the note appears is measured in step 8.
 
 ## 4. Paragraph rule (step 4)
 
-Not yet measured: step 4 has not run.
+* **Script and date:** `spike/paragraphs.py`, run 2026-11-22 on the 20 inspection pages (10 random, 5 dosing and 5 table pages chosen by the author). Extraction mode: pypdf's default. Layout mode was not tried: rule B as defined here does not use indentation, so layout mode is tried only if the author's check shows B needs it.
+* **Input:** the page text after the watermark is removed and a draft footer strip (book title, chapter line and page label among the last four lines), then the draft hyphen join. Rule A: blank lines mark paragraph breaks. Rule B: a line that ends in `.`, `?` or `!` (a closing bracket or quote may follow), followed by a line that starts with a capital letter or a bullet, marks a break.
+* **Rule A result (objective, no eye check needed): it cannot split paragraphs in this book.** 19 of the 20 pages have no blank line at all, so rule A returns the whole page as one paragraph. The 20th page (index 2068) has one blank line and gives 2. Any page with two or more real paragraphs therefore has wrong merges, so rule A fails the criterion (at most 1 wrong split or merge per 10 paragraphs).
+* **Rule B paragraph counts per page:** 1 on the three back-of-book index pages in the random sample (indexes 4058, 3682, 3868: entries have no sentence ends), and 2 to 15 on the others. Dosing pages: 12, 9, 9, 10, 15. Table pages: 13, 12, 12, 11, 11 (the order of the author's lists). Random prose pages: 9, 4, 2, 10, 8, 9 and 3.
+* **Observation about rule B:** it does not break after a heading, because a heading line has no sentence-ending punctuation. The heading ends up at the start of the paragraph that follows it, as in index 1805. The author decides whether that counts as a wrong merge.
+* **Decision (author, 2026-11-22): rule B is the paragraph rule.** A heading that stays attached to the paragraph that follows it is not a wrong merge, because it helps retrieval. Rule A is rejected: it cannot split paragraphs in this book.
+* **Update the same day:** the draft cleanup now puts each table or figure placeholder on one line before rule B runs. pypdf splits a placeholder across lines, and the full stop inside its caption made rule B break in the middle of it. The views and the template were regenerated. Rule B's counts changed on the 7 pages that have placeholders (index 965: 10 to 9; 3109: 8 to 7; table pages 1807: 13 to 12, 2415: 12 to 11, 2054: 12 to 11, 1259: 11 to 10, 2235: 11 to 9), and the counts in the bullet above for those pages are superseded.
+* **Still waiting for the author:** the eye-check counts for rule B in `data/spike_labels.json` under `paragraph_checks`, from the regenerated views in `data/cache/spike/paragraphs_<index>.txt` and the regenerated template. The pass test is at most 1 wrong split or merge per 10 paragraphs, counted over all inspection pages together. The decision above stands unless the counts show a failure.
+* **Not decided yet:** nothing about the rule. Only the recorded counts remain.
 
 ## 5. Cleanup rules and Unicode normalization form (step 5)
 
-Not yet measured: step 5 has not run.
+Not yet measured: step 5 has not run. Inputs already known: the watermark and the running footer must be stripped (section 3), and the draft hyphen join (`spike/common.py`, draft cleanup v0) also joins real hyphens at line ends, which step 5 is meant to find.
 
 ## 6. Embedder name, token limit, chunk minimum and maximum or leading-window size (step 6)
 
@@ -172,7 +230,7 @@ Not yet measured: step 7 has not run. Chroma version installed: 1.5.9.
 
 ## 8. Dose pattern, table input and thresholds, page-edge rule and rates (step 8)
 
-Not yet measured: step 8 has not run.
+Not yet measured: step 8 has not run. The table part is now a placeholder-pattern check (approved 2026-11-22, see section 3): every one of the author's 5 table pages must match, the whole-book counts must match step 3 (872 table and 213 figure placeholders), the look-alike bracketed cross-reference must not match, and cleanup must join a placeholder that pypdf splits across lines.
 
 ## 9. Time, chunk count and size estimates (step 9)
 
