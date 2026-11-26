@@ -1,6 +1,7 @@
 # STATUS
 
 ## Done
+- **Paragraph rule B2** (author's choice, 2026-11-22, after rule B failed on two pages): rule B plus (1) a break after the last bullet of a list and (2) a sentence-end break only when the line ended early, meaning the next word would have fitted. Implemented in `spike/paragraphs.py`; the page-by-page helper is `spike/paragraph_walk.py`.
 - **Design revised and marked** (2026-11-22, author-approved): tables and figures are placeholders, so placeholder detection replaces the table-garble flag and `see_page` is removed (a chunk with a placeholder and a dose is quoted with both notes); citations read "eBook p. N (PDF M)" with a note on quoted "p. N" print-book references; cleanup strips the watermark and the page footer and joins placeholder lines; paragraph rule B is chosen. Marked "(revised 2026-11-22)" in the design, with a revision note at the top.
 - Steps 3 and 4 files committed (`0ea7dbd`). The watermark's email and code appear in no tracked file or commit (checked at run time by `spike/findings.py`).
 - **Phase 1, step 3 findings verified** (author's three observations, `spike/findings.py`): 743 pages have table placeholders (872 in all, plus 213 figure placeholders); every page has a watermark (now stripped; the email and code are in no tracked file or history); in-text page references are print-book pages and the gap to the PDF labels is not constant (about 80-97 near print page 300-520, about 150 beyond 1500). Details in `spike_decisions.md` section 3.
@@ -14,11 +15,14 @@
 - **Phase 1, step 1 (Environment): done.** Python 3.13.7 in `.venv/`; pypdf 7.1.1, chromadb 1.5.9, onnxruntime 1.32.0, fastapi, uvicorn, streamlit, httpx, pytest and ruff installed and importing. `.gitignore` and `spike/env_check.py` created. CLAUDE.md and the design now say Python 3.13.
 
 ## In progress
-- Phase 1, the spike: step 4 is waiting for the author's eye-check counts (`paragraph_checks`); steps 5 to 11 remain. Results go in `docs/designs/spike_decisions.md` (section 1 filled in, the rest "not yet measured").
+- **Phase 1, step 4 closed by the author (2026-11-25): the eye check stopped; fallback chosen = sentence-based chunking, no paragraph rule.** B3 scored 9 wrong of 108 (8.3%) on 12 pages, under the 10% limit, but the author judged the errors structural (a label such as "Pregnant women:" is followed by text that continues its paragraph). Pages 1250 and 2226 were not checked. Details in `spike_decisions.md` section 4. The author approved sentence-based chunking (2026-11-25) and the design is updated.
+  - Findings for step 5 are listed in `spike_decisions.md` section 4: placeholders can sit mid-sentence (lift out, rejoin) or between paragraphs; link text can extract as an empty line; the hyphen join deletes real hyphens.
+  - Micro-unit check (`spike/units_check.py`): the book writes micro as U+03BC (Greek mu), 652 times, and pypdf puts it on its own line ("30 |μ|g/day"). It is never the U+00B5 micro sign, and "mcg" appears 0 times. All 652 μ sit on a line of their own between the number and the unit letters (638 of them followed by a unit letter on the next line), so the dose pattern and cleanup must handle "30 \nμ\ng/day" as "30 μg/day".
+- Phase 1, the spike: steps 5 to 11 remain after this.
 
 ## Next
-1. The author: check rule B on the regenerated views in `data/cache/spike/paragraphs_<index>.txt` and record `paragraph_checks` in `data/spike_labels.json` (template: `data/cache/spike/paragraph_checks_template.json`, regenerated; counts changed on the 7 pages with placeholders). The author tells the assistant when done.
-2. Then steps 5 to 11, one at a time. The author labels the ground-truth samples in `data/spike_labels.json` and browses for the dosing pages.
+1. Phase 1 step 5 (cleanup rules and Unicode form); the author asked for an explanation before it starts.
+2. Then steps 5 to 11, one at a time.
 3. The author sets "Gate: pass" or "Gate: fail" in `spike_decisions.md`. Phase 2 starts only on "pass".
 
 ## Blockers / decisions
@@ -27,11 +31,13 @@
 - Phase 1 is complete on either gate decision; Phase 2 starts only on "pass". Other Round 2 readiness findings were accepted as trade-offs.
 - Note: no `pyproject.toml` yet (Phase 2, task 1), so ruff runs with defaults and `pytest` finds no tests (exit code 5) during the spike.
 - **Decided by the author (2026-11-22):** placeholder + dose = quote with both notes, not the stricter path; rule B is the paragraph rule and a heading attached to its paragraph is not a wrong merge; generic watermark wording in code is fine, but the email and code never appear in code, tests, fixtures or commits.
+- **Design question for later (not for the eye check):** should the back-of-book subject index and the drug-name list (e.g. printed pages 3673 and 3859 and the pages near them) be indexed at all? They hold names and page numbers but no answers, and they match many queries. A reviewer suggested excluding or down-weighting them.
 - Open for step 5: cleanup rule list (hyphen join that keeps real hyphens, Unicode form, watermark, footer, placeholder join).
 - Git: repository initialised on branch `main` with a local identity (Gouse Mohiddin Sheik) for this repo only; no global git identity is set. Step 2's files are not committed yet.
 - `httpx2` 2.16.2 (and `httpcore2`) are installed as dependencies: chromadb, tokenizers, huggingface_hub, httpx2, httpcore2. The author asked about this on 2026-11-22.
 
 ## Log
+- 2026-11-25: Eye check stopped after 12 counted pages (B3 8.3%); author chose the sentence-chunking fallback; ran the micro-unit extraction check.
 - 2026-11-22: Brainstormed the concept, wrote `concepts_brief.md`, settled all 11 decisions, created STATUS.md, applied CLAUDE.md edits.
 - 2026-11-22: Drafted and saved the design; ran the review (stages 5 to 9); applied the Stage 5 decisions and restructured the plan into Phase 1 and Phase 2.
 - 2026-11-22: Applied the author's decisions: design revised and marked, spike files for steps 3 and 4 committed (`0ea7dbd`), paragraph views regenerated with placeholder joining.

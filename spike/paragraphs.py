@@ -67,6 +67,90 @@ def breaks_rule_b(lines: list[str]) -> set[int]:
     return found
 
 
+def breaks_rule_b2(lines: list[str]) -> set[int]:
+    """Rule B2: rule B plus two changes, found on the author's first two pages.
+
+    1. A bullet list ends a paragraph: break after a bullet line when the next line
+       is not a bullet and starts with a capital letter. A lowercase start means the
+       bullet item wraps onto a second line (fixed 2026-11-22 on the page printed 1260).
+    2. A sentence end breaks only if the line ended early, meaning the next word
+       would have fitted on it. A full line that happens to end a sentence is not a
+       paragraph end. The page width is the longest line on the page.
+    """
+    filled = [i for i, line in enumerate(lines) if line.strip()]
+    if not filled:
+        return set()
+    width = max(len(lines[i].rstrip()) for i in filled)
+    found: set[int] = set()
+    for here, there in itertools.pairwise(filled):
+        last, following = lines[here].rstrip(), lines[there].strip()
+        fits = len(last) + 1 + len(following.split()[0]) <= width
+        starts_new = following[0].isupper() or following.startswith(BULLET)
+        sentence_break = SENTENCE_END.search(last) and starts_new and fits
+        list_end = (
+            last.startswith(BULLET)
+            and not following.startswith(BULLET)
+            and following[0].isupper()
+        )
+        if sentence_break or list_end:
+            found.add(here)
+    found.add(filled[-1])
+    return found
+
+
+def is_heading(line: str) -> bool:
+    """A short line with no end punctuation that starts with a capital letter."""
+    text = line.strip()
+    return (
+        len(text) <= 50
+        and not text.endswith((".", "?", "!", ",", ";"))
+        and text[0].isupper()
+        and not text.startswith(BULLET)
+    )
+
+
+def breaks_rule_b3(lines: list[str]) -> set[int]:
+    """Rule B3 (adopted by the author on 2026-11-23). Run it on the page's own lines.
+
+    Rule B2 (list end, sentence end only when the line ended early) plus a heading
+    rule: a sentence end followed by a heading always breaks, even when the line is
+    nearly full. The lines must not have been through the hyphen join, which glues
+    two lines into one and distorts the page width.
+    """
+    filled = [i for i, line in enumerate(lines) if line.strip()]
+    if not filled:
+        return set()
+    width = max(len(lines[i].rstrip()) for i in filled)
+    found: set[int] = set()
+    for here, there in itertools.pairwise(filled):
+        last, following = lines[here].rstrip(), lines[there].strip()
+        gap = width - len(last) - 1 - len(following.split()[0])
+        ends_sentence = SENTENCE_END.search(last)
+        starts_new = following[0].isupper() or following.startswith(BULLET)
+        sentence_break = ends_sentence and starts_new and gap >= 0
+        list_end = (
+            last.startswith(BULLET)
+            and not following.startswith(BULLET)
+            and following[0].isupper()
+        )
+        heading_break = ends_sentence and is_heading(following)
+        if sentence_break or list_end or heading_break:
+            found.add(here)
+    found.add(filled[-1])
+    return found
+
+
+def suppressed_sentence_ends(lines: list[str], breaks: set[int]) -> list[int]:
+    """Sentence ends followed by a capital where B2 did not break (the line was full)."""
+    filled = [i for i, line in enumerate(lines) if line.strip()]
+    spots = []
+    for here, there in itertools.pairwise(filled):
+        last, following = lines[here].rstrip(), lines[there].strip()
+        if here not in breaks and SENTENCE_END.search(last) and following[0].isupper():
+            spots.append(here)
+    return spots
+
+
 def view(lines: list[str], a: set[int], b: set[int]) -> str:
     rows = []
     for i, line in enumerate(lines):
