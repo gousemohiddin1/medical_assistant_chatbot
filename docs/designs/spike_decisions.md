@@ -257,7 +257,17 @@ Checked with `spike/findings.py` over the cached text of all 4,114 pages. Output
 
 ## 7. Chroma version, cosine setting, `upsert`, batch size, telemetry setting, fake-embedder interface (step 7)
 
-Not yet measured: step 7 has not run. Chroma version installed: 1.5.9.
+* **Script and date:** `spike/chroma_check.py`, run 2026-11-25. It builds throwaway collections under `data/cache/spike/chroma_test` (git-ignored, deleted at the start of each run).
+* **Version:** chromadb 1.5.9.
+* **Cosine distance:** a new collection uses **L2 by default** (`'space': 'l2'`). Cosine is set at creation with `configuration={"hnsw": {"space": "cosine"}}`; the collection then reports `'space': 'cosine'`. Check with three test vectors: distance to itself 0.0, at a right angle 1.0, opposite 2.0, as cosine distance should be.
+* **`upsert` overwrites:** writing id "a" three times (the second and third time with new text) leaves a count of 3 and the newest text. Re-running the index does not duplicate chunks.
+* **Maximum batch size:** 5,461 (`client.get_max_batch_size()`). A batch of 5,462 is rejected with a clear error ("Batch size of 5462 is greater than max batch size of 5461"); a batch of exactly 5,461 is accepted. The design's `chroma_batch_size` should stay well below that (proposal: 500).
+* **Telemetry:** `Settings(anonymized_telemetry=False)` is accepted and read back as `False`. This check shows the setting, not that no network call is made.
+* **Fake embedder:** a class with `__call__(input)`, a static `name()`, `get_config()` and a static `build_from_config()` is accepted by `create_collection`, `upsert` and `query`. It needs no model and no download. Chroma's own default embedder was used only in the sample test below.
+* **Decision (author, 2026-11-25): step 7 passes.**
+* **Pass test result: pass** (cosine configurable, `upsert` overwrites, fake embedder accepted).
+* **Five sample queries** (my throwaway queries, not the author's; real embedder, cosine, 214 chunks from the sample, dose and table pages, front and back-of-book index pages left out): best distances: aspirin-sensitive asthma **0.320** (the right page, 2045); epinephrine in cardiac arrest **0.249** (right page, 2406); atropine for asystole **0.482** (right page, 2406, but not the chunk about asystole); lupus nephritis (not in the sample, a near miss) **0.447** (a chunk on rashes that mentions lupus); sourdough bread (unrelated) **0.847**.
+* **What the distances show:** an unrelated question is far (0.85 or more) and good matches are 0.25 to 0.48, but **a near miss (0.447) is as close as a true match (0.482)**, so a distance cutoff alone cannot separate "the book has it" from "the book mentions the word". This is what the Milestone 2 chunk selection and the cutoff calibration with the author's real questions must address; the cutoff is not set from this test. Page 11 (the abbreviation glossary) appears in results for the lupus query and is a candidate for exclusion with the index pages (step 10).
 
 ## 8. Dose pattern, table input and thresholds, page-edge rule and rates (step 8)
 

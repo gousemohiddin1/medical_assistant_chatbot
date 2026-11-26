@@ -21,7 +21,7 @@
 - Phase 1, the spike: steps 5 to 11 remain after this.
 
 ## Next
-1. Phase 1 step 7 (Chroma); the author asked for an explanation first. Step 6 adopted 2026-11-25 (500/800; TOC and back-of-book index excluded via `excluded_ranges`; boundaries in step 10).
+1. Phase 1 step 8 (dose pattern, table input and thresholds, page-edge rule); the author asked for an explanation first. Step 7 passed 2026-11-25.
 2. Then steps 5 to 11, one at a time.
 3. The author sets "Gate: pass" or "Gate: fail" in `spike_decisions.md`. Phase 2 starts only on "pass".
 
@@ -37,6 +37,7 @@
 - `httpx2` 2.16.2 (and `httpcore2`) are installed as dependencies: chromadb, tokenizers, huggingface_hub, httpx2, httpcore2. The author asked about this on 2026-11-22.
 
 ## Log
+- 2026-11-25: Phase 1 step 7 measured: cosine set at creation (default l2), upsert overwrites, max batch 5,461, fake embedder accepted; a near-miss query is as close as a true match.
 - 2026-11-25: Phase 1 step 6 measured: model downloaded (79.3 MB, 3.2 s); 433 of 18,240 chunks over 256 tokens, all but 12 on the back-of-book index, none on body pages.
 - 2026-11-25: Phase 1 step 5 measured (cleanup.py): 809 line-end hyphens, 782 kept; NFC proposed; 44% of placeholders sit mid-sentence. Author approved both rules; committed.
 - 2026-11-25: Eye check stopped after 12 counted pages (B3 8.3%); author chose the sentence-chunking fallback; ran the micro-unit extraction check.
