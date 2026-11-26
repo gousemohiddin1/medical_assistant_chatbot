@@ -505,7 +505,7 @@ These contracts hold whatever the spike finds. Names are fixed here. The values 
 
 #### Settings (`app/config.py`)
 
-A frozen dataclass `Settings` with these fields: `pdf_path`, `doc_name`, `chroma_dir`, `cache_dir`, `log_path`, `scope` (`"slice"` or `"full"`), `slice_ranges` (a tuple of inclusive 1-based PDF page ranges), `excluded_ranges` (inclusive 1-based PDF page ranges that are never indexed: the table of contents and the back-of-book index; boundaries found in Phase 1 step 10), `chunk_min_chars`, `chunk_max_chars`, `abbreviations`, `top_k`, `cutoff`, `cleanup_version`, `embedder_name`, `chroma_batch_size`, `question_max_chars`, `api_url`, `debug`.
+A frozen dataclass `Settings` with these fields: `pdf_path`, `doc_name`, `chroma_dir`, `cache_dir`, `log_path`, `scope` (`"slice"` or `"full"`), `slice_ranges` (a tuple of inclusive 1-based PDF page ranges), `excluded_ranges` (inclusive 1-based PDF page ranges that are never indexed; default `((1, 62), (3674, 4114))`: the front matter with the table of contents, and Appendices I to III with the back-of-book index; set in Phase 1 step 10, author-approved 2026-11-26), `chunk_min_chars`, `chunk_max_chars`, `abbreviations`, `top_k`, `cutoff`, `cleanup_version`, `embedder_name`, `chroma_batch_size`, `question_max_chars`, `api_url`, `debug`.
 
 | Function | Returns |
 | --- | --- |

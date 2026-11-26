@@ -21,7 +21,7 @@
 - Phase 1, the spike: steps 5 to 11 remain after this.
 
 ## Next
-1. Phase 1 step 8 in progress: placeholder check done (pass, `spike/detectors.py`); dose check done (pass: 0 of 36 missed, 5 of 33 flagged); page-edge check FAILED the 2% limit (18.3% of dose chunks cut at an edge, 5.0% dose-cut); the author chose policy option 2 (cue plus a neighbouring-page snippet for flagged dose chunks); design updated. Step 8 committed. Step 9 measured and committed (`spike_decisions.md` section 9): 17,448 chunks, about 5 min to index, about 124 MB. Next: step 10 (excluded ranges and slice proposal). Step 7 passed 2026-11-25.
+1. Phase 1 step 8 in progress: placeholder check done (pass, `spike/detectors.py`); dose check done (pass: 0 of 36 missed, 5 of 33 flagged); page-edge check FAILED the 2% limit (18.3% of dose chunks cut at an edge, 5.0% dose-cut); the author chose policy option 2 (cue plus a neighbouring-page snippet for flagged dose chunks); design updated. Step 8 committed. Step 9 measured and committed (`spike_decisions.md` section 9): 17,448 chunks, about 5 min to index, about 124 MB. Step 10 approved by the author (2026-11-26) and committed: excluded PDF pages 1-62 and 3674-4114 (17,636 chunks); slice = 5 ranges, 188 pages (PDF 1241-1280, 1801-1840, 2041-2080, 2401-2440, 3646-3673). Next: step 11 (decisions record), then the author sets the gate (`spike_decisions.md` section 11).  Step 7 passed 2026-11-25.
 2. Then steps 5 to 11, one at a time.
 3. The author sets "Gate: pass" or "Gate: fail" in `spike_decisions.md`. Phase 2 starts only on "pass".
 
@@ -37,6 +37,7 @@
 - `httpx2` 2.16.2 (and `httpcore2`) are installed as dependencies: chromadb, tokenizers, huggingface_hub, httpx2, httpcore2. The author asked about this on 2026-11-22.
 
 ## Log
+- 2026-11-26: Phase 1 step 9 committed (3ba312f); step 10 proposed: excluded ranges 1-62 and 3678-4114 (17,645 chunks, 1 over the token limit) and a 5-range, 188-page slice.
 - 2026-11-26: Phase 1 step 9 measured: 17,448 chunks, 7 ms per chunk, whole index about 5 min, Chroma about 124 MB.
 - 2026-11-26: Phase 1 step 8 done: placeholder pass, dose pass (0/36 missed, 5/33 flagged), page-edge fail (18.3%) with the author's policy option 2; design updated.
 - 2026-11-25: Step 8 placeholder check passes (872 tables, 213 figures; 3 captions lose the closing bracket at a page end). Dose labelling sheet ready.
