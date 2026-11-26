@@ -15,14 +15,12 @@
 - **Phase 1, step 1 (Environment): done.** Python 3.13.7 in `.venv/`; pypdf 7.1.1, chromadb 1.5.9, onnxruntime 1.32.0, fastapi, uvicorn, streamlit, httpx, pytest and ruff installed and importing. `.gitignore` and `spike/env_check.py` created. CLAUDE.md and the design now say Python 3.13.
 
 ## In progress
-- **Phase 2, Task 3 (chunker and indexing): done and committed.** `app/index.py` (`split_sentences`, `chunk_page`, `lift_placeholders`, `assign_placeholders`, `build_chunks`, `chunk_metadata`, `write_cache`, `index_pdf`, `main`), `tests/test_index.py` (46 tests), `tests/conftest.py` (a hash-based fake embedder), plus `page_count` in `app/extract.py`. `python -m app.index` on the slice: 188 pages, 977 chunks (the spike's estimate), 58 chunks with placeholders, 4 under the minimum, in 17 s; wrote `data/chroma/` and `data/cache/pages_slice.jsonl` (no watermark in it). Whole book (cached pages, no Chroma write): 17,635 chunks.
-  - Design contracts updated: chunk `chunk_no` and `placeholders` fields, Chroma metadata `placeholders`, `chunk_page` signature, watermark stripped from the raw cache.
-  - Author's decisions (2026-11-26): placeholders kept as a chunk field; watermark stripped from the raw cache; word lists from the pages being indexed.
+- **Phase 2, Task 4 (search): done and committed.** `app/search.py` (`Hit` with `placeholders`, `open_collection`, `hit_from_row`, `search`, `within_cutoff`) and `tests/test_search.py` (19 tests); 165 tests pass, `ruff` clean. On the slice index (977 chunks) a sample run with the real embedder: aspirin-sensitive asthma gives the right page first (0.320, eBook p. 2045); epinephrine in cardiac arrest gives eBook p. 2406 first (0.310) but the top chunk is not obviously the dose chunk (Milestone 2's chunk choice and Task 11's calibration handle that); sourdough bread gives 0.769 at best, above the 0.6 cutoff, so "I don't know". Design `Hit` and the `search.py` contract updated.
 
 ## Next
-0. **How to resume:** Task 3 is committed. Explain Task 4 (search: `app/search.py`, `tests/test_search.py`) to the author before starting it; the author asked for an explanation before each task.
-1. Phase 2 Task 4: search. The author wants an explanation before each task starts.
-2. Then Tasks 5 to 12 in the design's order (index, search, policy, ask, question file, eval, API and UI, full-book run).
+0. **How to resume:** Task 4 is committed. Explain Task 5 (rule check: `app/policy.py`, `tests/test_policy.py`) to the author before starting it.
+1. Phase 2 Task 5: rule check. The author wants an explanation before each task starts.
+2. Then Tasks 6 to 12 in the design's order (index, search, policy, ask, question file, eval, API and UI, full-book run).
 
 ## Blockers / decisions
 - **Phase 1 complete, Gate: pass (author, 2026-11-26).** Evidence and carried-over notes: `docs/designs/spike_decisions.md` section 11. The eval should include page-edge dose questions.
@@ -31,9 +29,10 @@
 - Python 3.13 (3.12 is not installed; the author chose 3.13).
 - `httpx2` and `httpcore2` are installed as dependencies of chromadb and related packages.
 - Spike scripts live in `spike/` and are exempt from the "test for every new function" rule. `ruff format` at line length 100 reformatted them (formatting only).
-- Git: branch `main`, local identity for this repo only. Task 1 is committed (36e5687). Task 2 is committed (d0ebde6). Task 3 is committed.
+- Git: branch `main`, local identity for this repo only. Task 1 is committed (36e5687). Task 2 is committed (d0ebde6). Task 3 is committed (b3f8a8e). Task 4 is committed.
 
 ## Log
+- 2026-11-26: Phase 2 Task 4 done: search.py, 19 tests; sample queries on the slice index return the expected pages.
 - 2026-11-26: Phase 2 Task 3 done: index.py, 46 tests; slice indexed (977 chunks, 17 s).
 - 2026-11-26: Phase 2 Task 2 done: extract.py, 70 unit tests and 5 real-PDF tests; output identical to the spike's cleanup on all pages.
 - 2026-11-26: Phase 2 Task 1 done: config, tests, requirements, pyproject, README, .env.example, CLAUDE.md edits.
