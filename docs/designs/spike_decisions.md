@@ -1,7 +1,7 @@
 # Spike decisions
 
 * **Design:** `docs/designs/clinic_reference_assistant.md`, "Phase 1: the spike"
-* **Status:** in progress. Steps 1 to 3 of 11 are done, and step 4 is waiting for the author's eye check. Sections 4 to 11 are filled in as their steps complete.
+* **Status:** steps 1 to 11 are done (2026-11-26). Section 11 holds the evidence table and the author's decision: Gate: pass. Sections 4 and 8 are written in the order things happened, so earlier bullets can be superseded by later ones; the final result is in the first bullet of each.
 * **Rule:** this file is committed, so it holds page indexes and short phrases only, never book text. Anything not measured is written as "not measured" with the reason.
 
 ## 1. Python and library versions (step 1)
@@ -206,6 +206,8 @@ Checked with `spike/findings.py` over the cached text of all 4,114 pages. Output
 
 ## 4. Paragraph rule (step 4)
 
+* **Final result (author, 2026-11-25): no paragraph rule; chunking is sentence-based.** Rules A, B, B2 and B3 were tried by eye. B3 scored 9 wrong of 108 paragraphs (8.3%) on 12 pages, but the errors were structural (a label line followed by text that continues its paragraph), so the author stopped the check and chose the plan's fallback. The bullets below are in the order things happened; "rule B is the paragraph rule" and "still waiting for the author" are superseded.
+
 * **Script and date:** `spike/paragraphs.py`, run 2026-11-22 on the 20 inspection pages (10 random, 5 dosing and 5 table pages chosen by the author). Extraction mode: pypdf's default. Layout mode was not tried: rule B as defined here does not use indentation, so layout mode is tried only if the author's check shows B needs it.
 * **Input:** the page text after the watermark is removed and a draft footer strip (book title, chapter line and page label among the last four lines), then the draft hyphen join. Rule A: blank lines mark paragraph breaks. Rule B: a line that ends in `.`, `?` or `!` (a closing bracket or quote may follow), followed by a line that starts with a capital letter or a bullet, marks a break.
 * **Rule A result (objective, no eye check needed): it cannot split paragraphs in this book.** 19 of the 20 pages have no blank line at all, so rule A returns the whole page as one paragraph. The 20th page (index 2068) has one blank line and gives 2. Any page with two or more real paragraphs therefore has wrong merges, so rule A fails the criterion (at most 1 wrong split or merge per 10 paragraphs).
@@ -324,4 +326,26 @@ Checked with `spike/findings.py` over the cached text of all 4,114 pages. Output
 
 ## 11. Gate decision
 
-Not yet decided: the author writes "Gate: pass" or "Gate: fail" with a reason here after step 11.
+**Evidence (written 2026-11-26 from sections 1 to 10; the author decides):**
+
+| Criterion (design) | Measured | Threshold | Result |
+| --- | --- | --- | --- |
+| Environment installs (step 1) | Python 3.13.7; chromadb 1.5.9, onnxruntime 1.32.0, pypdf 7.1.1 import and run | Installs on a supported Python | Pass (section 1) |
+| Page labels (step 2) | 4,114 pages; PDF page = printed page + 10; single run | Labels read correctly | Pass (section 2) |
+| Extraction (step 3) | Whole book, 0 failed pages, 165 s; 10 pages hold only footer and watermark | No failed pages | Pass (section 3) |
+| Paragraph rule (step 4) | Best rule B3: 8.3% wrong on 12 pages; errors structural | At most 10%, or fall back | Fallback: sentence chunking (section 4) |
+| Cleanup (step 5) | 809 line-end hyphens: 27 joined, 782 kept; units and placeholders joined; NFC | Rules recorded | Done (section 5) |
+| Embedder token limit (step 6) | 1 of 17,636 chunks over 256 tokens with the exclusions (433 without) | At most 5% over | Pass (section 6) |
+| Chroma (step 7) | Cosine set at creation; `upsert` overwrites; fake embedder accepted; max batch 5,461 | All three | Pass (section 7) |
+| Placeholder pattern (step 8) | 872 tables and 213 figures, no look-alike matches | Counts match step 3 | Pass |
+| Dose pattern (step 8) | 0 of 36 missed; 5 of 33 flagged | At most 10% missed, 20% flagged | Pass |
+| Page-edge cuts (step 8) | 18.3% of dose chunks cut (5.0% dose-cut); draft flag precision 95%, recall 91% | At most 2% | **Fail**, handled by the author's policy: cue plus a neighbouring-page snippet for flagged dose chunks |
+| Time and size (step 9) | About 5 min to index; about 125 MB | No threshold | Recorded |
+| Excluded ranges and slice (step 10) | Pages 1-62 and 3674-4114 excluded; 5 slice ranges, 188 pages | Proposal present | Approved by the author |
+
+* **The design's three failure paths:** the embedder limit cannot be met (it can: 1 chunk over); chromadb does not install on a supported Python (it does); dose cuts at page edges are too frequent (they are, and the policy decision for it was taken in step 8).
+* **Not measured:** that Chroma makes no outbound network call (only that the telemetry setting is off); the cutoff for "no answer" (it is set later from the author's real questions; the step 7 test shows a near miss as close as a true match); how often a duplicated sentence across a page break produces two matching chunks (0.8% of page pairs open with repeated text).
+* **Carried into Phase 2:** sentence chunker with a heading kept with the next sentence, an unclosed caption at a page end lifted out, the hyphen rule and the unit join from section 5, an abbreviation list; the page-edge cue plus the `continuation` snippet; `excluded_ranges` and the slice ranges as settings; Python 3.13 in CLAUDE.md. Open from earlier: a CLAUDE.md rule about printed page numbers was proposed and not yet approved.
+* **Checks on this file (2026-11-26):** the watermark's email and code do not appear in it; the longest run of words shared with the book is 9 (a chapter heading); the other shared runs are at most 6 words.
+
+**Gate: pass** (author, 2026-11-26). Reason: the embedder fits (1 chunk of 17,636 over the limit), Chroma behaves as the design needs, and the placeholder and dose detectors are inside their limits. The page-edge check failed its 2% limit (18.3% of dose chunks cut at an edge), which the design treats as a "decide the policy" path, and the author chose the policy in step 8 (the cue plus a neighbouring-page snippet for flagged dose chunks). The paragraph rule fell back to sentence-based chunking, as planned. Phase 2 may start.
