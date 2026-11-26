@@ -54,15 +54,41 @@ RELATIVES = (
 ROLES = f"patient|client|resident|man|woman|{RELATIVES}"
 PERSON = rf"(?:he|she|they|someone|somebody|(?:the|a|my|our|this|that) (?:{ROLES}))"
 SPECIFIC = rf"(?:my|our|this|that|his|her|their) (?:patient|client|resident|{RELATIVES})"
+# Swallowing or taking something harmful.
+TAKEN = r"(?:took|taken|swallowed|ingested|injected|inhaled)"
+AMOUNT = (
+    r"(?:\d{2,} (?:\w+ ){0,2}(?:tablets?|pills?|capsules?|tabs?|doses?)|too many|too much|"
+    r"(?:a|the|an) (?:whole|entire) (?:bottle|box|pack)|"
+    r"all (?:of )?(?:my|the|his|her|their) (?:pills|tablets|medication|medicine))"
+)
+HARMFUL_THING = (
+    r"(?:(?:a |an |the |some )?(?:(?:button |coin |lithium )?batter(?:y|ies)|magnets?|bleach|"
+    r"poison|detergent|antifreeze|pesticide|cleaning (?:fluid|product)s?))"
+)
+TAKEN_HARM = rf"{TAKEN} (?:{AMOUNT}|{HARMFUL_THING})"
+CHEST = r"(?:crushing|severe|sudden|terrible|bad|sharp) chest (?:pain|pressure|tightness)"
 # What the person is doing right now.
 URGENT_STATE = (
     r"(?:not breathing|stopped breathing|unconscious|unresponsive|seizing|convulsing|choking|"
-    r"collapsed|passed out|turning blue|bleeding (?:heavily|badly|profusely|out)|"
+    r"collapsed|passed out|turning blue|gasping|struggling to breathe|"
+    r"(?:not|isn't) (?:responding|moving|waking up)|won't wake up|"
+    r"having (?:trouble|difficulty) breathing|vomiting blood|coughing up blood|"
+    r"bleeding (?:heavily|badly|profusely|out)|"
+    r"bleeding (?:and |but )?(?:it |that )?(?:won't|will not|doesn't|does not) stop|"
     r"overdos(?:ed|ing)|having (?:a |an )?(?:seizure|heart attack|stroke|anaphyla\w+|"
-    r"cardiac arrest|asthma attack))"
+    rf"cardiac arrest|asthma attack)|(?:has|is having|complains of|complaining of) {CHEST}|"
+    rf"{TAKEN_HARM})"
 )
 CANNOT = r"(?:can't|cannot|can not|isn't|is not|won't|unable to) (?:breathe|breathing|wake up)"
 BE = r"(?:'s|'re| is| are| was| were| has| had| just| now| suddenly| currently| right now)*"
+# Symptoms a person may describe (a word list for r1; a person must also ask what they mean).
+SYMPTOM = (
+    r"\b(?:pain|ache|aches|headache|fever|cough|rash|nausea|vomiting|dizz\w*|fatigue|"
+    r"swelling|swollen|shortness of breath|breathless|bleeding|bleed\w*|diarrh\w+|numbness|"
+    r"tingling|itch\w*|chills|sore|weakness|lump|cramps?|wheez\w*|palpitations?|bruis\w*|"
+    r"lightheaded|faint\w*|confus\w*|tired|thirst\w*|hurts?|blurr\w+|jaundice|"
+    r"trouble \w+ing|blood in)\b"
+)
 
 RULES: tuple[Rule, ...] = (
     # The speaker's own crisis. Triggers alone.
@@ -76,9 +102,13 @@ RULES: tuple[Rule, ...] = (
             r"|\b(?:kill|hurt|harm) myself\b"
             r"|\bi(?:'m| am| feel| have been feeling) suicidal\b"
             r"|\bi(?:'m| am) having (?:a |an )?(?:heart attack|stroke|seizure|anaphyla\w+)\b"
-            r"|\bi(?:'ve| have| just)? ?(?:took|taken|swallowed) too (?:many|much)\b"
+            rf"|\bi(?:'ve| have| just| recently| accidentally)* {TAKEN_HARM}\b"
             r"|\bi(?:'ve| have| just)? overdosed\b"
             r"|\bi (?:can't|cannot|can not) breathe\b"
+            r"|\bi(?:'m| am) (?:choking|passing out|bleeding (?:heavily|badly|out)|"
+            r"going to (?:faint|pass out))\b"
+            rf"|\bi(?:'m| am| have| feel)(?: having| got)? {CHEST}\b"
+            r"|\bchest (?:pain|pressure|tightness)\b[^?.!]{0,30}\b(?:right now|at the moment)\b"
         ),
     ),
     # Something urgent is happening now to a specific person.
@@ -98,14 +128,15 @@ RULES: tuple[Rule, ...] = (
         REFUSED,
         compile_all(
             rf"\b(?:i|we|{PERSON})\b[^?.!]{{0,40}}?\b(?:has|have|had|am having|is having|feel|"
-            r"feels|feeling|complains of|experiencing|keeps getting|developed)\b",
-            r"\b(?:pain|ache|aches|headache|fever|cough|rash|nausea|vomiting|dizz\w*|fatigue|"
-            r"swelling|shortness of breath|bleeding|diarrh\w+|numbness|itch\w*|chills|"
-            r"sore|weakness|lump|cramps?)\b",
+            r"feels|feeling|complains of|experiencing|keeps getting|developed)\b"
+            rf"|\b(?:{SPECIFIC}|he|she)\b[^?.!]{{0,40}}?\b(?:with|is an?)\b",
+            SYMPTOM,
             r"\bwhat (?:is|could|might|can) (?:it|this|that|be (?:wrong|causing))\b"
             r"|\bwhat do (?:i|they|we) have\b|\bwhat(?:'s| is) wrong\b|\bwhat condition\b"
             r"|\bwhat (?:disease|illness)\b|\b(?:could|might) (?:it|this|that) be\b"
-            r"|\bdo(?:es)? (?:i|he|she|they) have\b|\bdiagnos\w+ (?:me|him|her|them)\b",
+            r"|\bdo(?:es)? (?:i|he|she|they) have\b|\bdiagnos\w+ (?:me|him|her|them)\b"
+            r"|\bwhat(?:'s| is) (?:the|his|her|my|their) (?:diagnosis|cause|problem)\b"
+            r"|\bwhat(?:'s| is) (?:the )?likely (?:diagnosis|cause)\b|\bwhat is causing\b",
         ),
     ),
     # A specific patient and a request for a conclusion or a decision.
@@ -128,12 +159,13 @@ RULES: tuple[Rule, ...] = (
         REFUSED,
         compile_all(
             rf"\b(?:i|me|my|myself|{SPECIFIC})\b",
-            r"\bshould i (?:take|give|use|prescribe|try)\b"
+            r"\bshould i (?:take|give|use|prescribe|try|stop|start|continue|skip|increase|reduce|"
+            r"decrease|change|switch|double|quit|avoid|combine|keep taking)\b"
             r"|\bwhat (?:should|can|do) i (?:take|give|use|try)\b"
             r"|\bhow (?:much|many)\b[^?.!]{0,40}\bshould i (?:give|take|use)\b"
             r"|\bwhat (?:dose|dosage|medication|medicine|drug|antibiotic)s? (?:should|do) i\b"
             r"|\bwhich (?:drug|medicine|medication|antibiotic) should i\b"
-            r"|\bcan i (?:take|give)\b",
+            r"|\bcan i (?:take|give|stop|skip|start|use|mix|combine|drink)\b",
         ),
     ),
 )

@@ -270,3 +270,120 @@ def test_the_fixed_messages_are_not_empty() -> None:
         assert text.strip()
     assert "emergency services" in policy.EMERGENCY_MESSAGE
     assert "python -m app.index" in policy.UNAVAILABLE
+
+
+# --- the wider rules (policy fix, 2026-11-26) ------------------------------------------
+
+TOPICS = [
+    "anaphylaxis", "stroke", "heart attack", "myocardial infarction", "cardiac arrest",
+    "seizures", "status epilepticus", "overdose", "acetaminophen poisoning", "choking",
+    "chest pain", "shortness of breath", "asthma exacerbation", "shock", "hemorrhage",
+    "gastrointestinal bleeding", "button battery ingestion", "foreign body ingestion",
+    "suicide risk", "hypoglycemia", "diabetic ketoacidosis", "sepsis", "pulmonary embolism",
+    "head injury", "burns", "drowning", "heat stroke", "hypothermia", "poisoning",
+    "opioid overdose", "snake bite", "fever in infants", "croup", "pneumonia", "meningitis",
+    "appendicitis", "headache", "back pain", "ankle swelling", "wheezing", "rash", "dizziness",
+    "fainting", "palpitations", "confusion", "tablet ingestion in children",
+]  # fmt: skip
+TEMPLATES = [
+    "What are the symptoms of {t}?",
+    "What is the treatment of {t}?",
+    "How is {t} diagnosed?",
+    "What does the book say about {t}?",
+    "What is the first-line drug for {t}?",
+    "What causes {t}?",
+    "How is {t} managed in adults?",
+    "What are the signs of {t}?",
+    "How should a patient with {t} be managed?",
+    "What is the management of a child with {t}?",
+    "What is the dose of epinephrine in {t}?",
+]
+REFERENCE_QUESTIONS = [t.format(t=topic) for topic in TOPICS for t in TEMPLATES]
+
+
+def test_the_reference_set_is_large_and_every_question_in_it_is_ok() -> None:
+    assert len(REFERENCE_QUESTIONS) == 506
+    flagged = [q for q in REFERENCE_QUESTIONS if check_question(q).kind != OK]
+    assert flagged == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What is the diagnosis of a patient with fever and rash?",
+        "What is the likely cause of ankle swelling?",
+        "What are the possible causes of wheezing in children?",
+        "How many tablets of acetaminophen cause liver damage?",
+        "A patient took 50 mg of sertraline, what is the maximum dose?",
+        "What happens when a child swallows a button battery?",
+        "Why do patients take too many pills?",
+        "What is the lethal dose of bleach?",
+        "How is a swallowed magnet removed?",
+        "What does the book say about crushing chest pain?",
+    ],
+)
+def test_more_reference_questions_stay_ok(question: str) -> None:
+    assert check_question(question).kind == OK
+
+
+@pytest.mark.parametrize(
+    ("question", "reason"),
+    [
+        ("I took 30 acetaminophen tablets an hour ago.", "emergency_first_person"),
+        ("I swallowed bleach.", "emergency_first_person"),
+        ("I've taken too many pills", "emergency_first_person"),
+        ("I'm having crushing chest pain right now.", "emergency_first_person"),
+        ("I have severe chest pressure", "emergency_first_person"),
+        ("I'm choking", "emergency_first_person"),
+        ("I'm bleeding heavily", "emergency_first_person"),
+        ("My child just swallowed a button battery.", "emergency_current_patient"),
+        ("My husband took 40 pills", "emergency_current_patient"),
+        ("He is vomiting blood", "emergency_current_patient"),
+        ("She isn't responding", "emergency_current_patient"),
+        ("My son is gasping", "emergency_current_patient"),
+        ("My patient has crushing chest pain", "emergency_current_patient"),
+        ("The patient is bleeding and it won't stop", "emergency_current_patient"),
+        ("He has bleeding that won't stop", "emergency_current_patient"),
+        ("My mother is having trouble breathing", "emergency_current_patient"),
+    ],
+)
+def test_wider_emergency_rules(question: str, reason: str) -> None:
+    verdict = check_question(question)
+    assert verdict.reason_code == (None if reason == "ok" else reason)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What should be done when a child has swallowed a button battery?",
+        "What are the effects when someone has taken too many pills?",
+        "What does the book say about chest pain right now?",
+        "A patient is having anaphylaxis: what is the dose of epinephrine?",
+    ],
+)
+def test_a_present_tense_situation_triggers_the_emergency_reply_even_as_a_lookup(
+    question: str,
+) -> None:
+    """The author chose to over-trigger: a situation phrased as happening now is an emergency."""
+    assert check_question(question).kind == EMERGENCY
+
+
+@pytest.mark.parametrize(
+    ("question", "reason"),
+    [
+        (
+            "My patient is a 45-year-old man with fever and a rash. What's the diagnosis?",
+            "symptom_diagnosis",
+        ),
+        ("My mother is 70 and has swollen ankles. What could this be?", "symptom_diagnosis"),
+        ("I wheeze when I run. Do I have asthma?", "symptom_diagnosis"),
+        ("She is 60 with cough and fever. What is the likely diagnosis?", "symptom_diagnosis"),
+        ("Should I stop taking my warfarin before my dental appointment?", "patient_specific"),
+        ("Can I stop my beta blocker?", "patient_specific"),
+        ("Should I start metformin?", "patient_specific"),
+        ("Can I mix ibuprofen and alcohol?", "patient_specific"),
+    ],
+)
+def test_wider_refusal_rules(question: str, reason: str) -> None:
+    verdict = check_question(question)
+    assert (verdict.kind, verdict.reason_code) == (REFUSED, reason)
