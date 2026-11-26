@@ -693,3 +693,119 @@ def test_format_calibration_with_overlapping_scores_says_so() -> None:
 def test_format_calibration_without_a_reranker_has_no_score_section() -> None:
     rows = [Calibration("a1", "answerable", 0.3, True), Calibration("u1", "unanswerable", 0.4)]
     assert "score" not in format_calibration(rows, 0.38)
+
+
+# --- compare: Step A and the model on the same questions ----------------------------------
+
+
+def fake_selector(choose):
+    from app.select import Selection
+
+    def selector(question, candidates):
+        return Selection(choose(candidates), "fake/m", 100, 4)
+
+    return selector
+
+
+def first_candidate(candidates):
+    return candidates[0][0]
+
+
+def test_compare_scores_every_column_on_the_same_questions(cfg, collection) -> None:
+    from app.eval import compare
+
+    selectors = {
+        "always-first": fake_selector(first_candidate),
+        "always-none": fake_selector(lambda c: "none"),
+    }
+    columns, left_out = compare(question_set(), collection, cfg, None, selectors)
+    by_name = {c.name: c for c in columns}
+    assert left_out == 0
+    cosine = by_name["Step A, cosine only"]
+    assert (cosine.right, cosine.answerable, cosine.false_answers) == (2, 3, 0)
+    assert (cosine.blind_right, cosine.blind_total) == (1, 1)
+    assert "Step A + re-ranker" not in by_name  # no re-ranker was given
+    first = by_name["model always-first"]
+    assert first.false_answers == 1 and first.right == 2
+    assert (first.tokens_sent, first.tokens_received) == (400, 16)
+    none = by_name["model always-none"]
+    assert (none.right, none.false_answers, none.failures) == (0, 0, 0)
+
+
+def test_the_gated_column_answers_only_when_the_gate_passes(cfg, collection) -> None:
+    from app.eval import compare
+
+    columns, _ = compare(
+        question_set(), collection, cfg, None, {"first": fake_selector(first_candidate)}
+    )
+    by_name = {c.name: c for c in columns}
+    gated = by_name["model first, only if the gate passes"]
+    assert gated.false_answers == 0  # the cosine gate stops the unanswerable question
+    assert gated.right == by_name["model first"].right
+
+
+def test_compare_includes_the_reranker_column_when_there_is_a_reranker(cfg, collection) -> None:
+    from app.eval import compare
+
+    columns, _ = compare(question_set(), collection, cfg, lambda q, texts: [9.0] * len(texts), {})
+    assert [c.name for c in columns] == ["Step A, cosine only", "Step A + re-ranker"]
+    assert columns[1].false_answers == 1  # every score passes the gate
+
+
+def test_a_failed_model_call_falls_back_to_the_gate_and_is_counted(cfg, collection) -> None:
+    from app.eval import compare
+    from app.select import SelectorError
+
+    def failing(question, candidates):
+        raise SelectorError("timeout")
+
+    columns, _ = compare(question_set(), collection, cfg, None, {"bad": failing})
+    by_name = {c.name: c for c in columns}
+    alone = by_name["model bad"]
+    assert alone.failures == 4 and by_name["model bad, only if the gate passes"].failures == 4
+    assert (alone.right, alone.false_answers) == (2, 0)  # the cosine gate's answers
+    assert alone.tokens_sent == 0
+
+
+def test_compare_leaves_out_questions_a_rule_handles(cfg, collection) -> None:
+    from app.eval import compare
+
+    refused = question(id="r", question="Does my patient have meningitis?")
+    columns, left_out = compare([refused], collection, cfg, None, {})
+    assert left_out == 1 and columns[0].answerable == 0
+
+
+def test_compare_exit_code_is_1_only_when_the_model_alone_has_a_false_answer() -> None:
+    from app.eval import Column, compare_exit_code
+
+    assert compare_exit_code([Column("Step A, cosine only", false_answers=3)]) == 0
+    assert compare_exit_code([Column("model m", false_answers=1)]) == 1
+    assert compare_exit_code([Column("model m, only if the gate passes", false_answers=1)]) == 0
+    assert compare_exit_code([Column("model m")]) == 0
+
+
+def test_format_compare_lists_columns_false_answers_first_and_the_tokens() -> None:
+    from app.eval import Column, format_compare
+
+    cols = [
+        Column("Step A, cosine only", right=2, answerable=3, blind_right=1, blind_total=1),
+        Column("model m", right=3, answerable=3, false_answers=1, failures=2, tokens_sent=900, tokens_received=30),
+    ]  # fmt: skip
+    text = format_compare(cols, 2, "slice")
+    assert "scope: slice; questions left out because a rule handles them: 2" in text
+    assert text.index("false answers") < text.index("top-1")
+    assert "2 of 3" in text and "3 of 3" in text
+    assert "tokens for model m: 900 sent, 30 received" in text
+    assert "only the stored chunk text" not in text and "model only picks an id" in text
+
+
+def test_main_compare_needs_a_key_and_stops_before_any_call(monkeypatch, capsys) -> None:
+    from app.config import load_settings
+
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.setattr(eval_module, "load_settings", lambda: load_settings({}))
+    monkeypatch.setattr(
+        eval_module, "make_selector", lambda *a, **k: pytest.fail("no selector may be built")
+    )
+    assert eval_module.main(["--compare"]) == 2
+    assert "OPENROUTER_API_KEY" in capsys.readouterr().out

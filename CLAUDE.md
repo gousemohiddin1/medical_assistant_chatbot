@@ -12,21 +12,22 @@ decisions: concepts_brief.md.
 - Milestone 1 is retrieval-only (Step A); Milestone 2 adds the Anthropic
   call (chunk-id selection), compared against Step A
 - Approved libs: fastapi, uvicorn, streamlit, httpx, pypdf, chromadb, pytest, ruff,
-  onnxruntime, tokenizers, huggingface_hub (local re-ranker; numpy comes with onnxruntime)
+  onnxruntime, tokenizers, huggingface_hub (local re-ranker; numpy comes with onnxruntime),
+  python-dotenv (.env); Milestone 2 calls OpenRouter with httpx, no vendor SDK
 
 ## Commands
 - Run API: uvicorn app.main:app --host 127.0.0.1 --port 8001
 - Run UI: streamlit run ui/streamlit_app.py
 - Test: pytest (pytest -m realpdf opens the real PDF)
 - Lint: ruff check . --fix && ruff format .
-- Index / eval: python -m app.index; python -m app.eval [--calibrate] [--no-rerank]
+- Index / eval: python -m app.index; python -m app.eval [--calibrate] [--no-rerank] [--compare]
 - Re-ranker model (~91 MB, once): python -m app.rerank --download; CLINIC_RERANK=0 = off
 
 ## Structure
 - app/ backend, ui/ frontend, tests/, data/ Merck PDF (gitignored)
 
 ## Rules
-- API keys from .env only, never hardcode
+- API keys (OPENROUTER_API_KEY) from .env only, never hardcode or log
 - Every answer cites document + page; say "I don't know" if not found
 - Cite as "eBook p. N (PDF M)", never the in-text "p. N" references
 - Answer only from the indexed book, never from model memory

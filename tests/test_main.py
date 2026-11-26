@@ -157,6 +157,7 @@ def test_health_with_an_index(cfg, fake_embedder, indexed) -> None:
         "chunks": 2,
         "scope": "slice",
         "reranker": False,
+        "selector": "local",
     }
 
 
@@ -169,6 +170,7 @@ def test_health_without_an_index(cfg, fake_embedder) -> None:
         "chunks": 0,
         "scope": "slice",
         "reranker": False,
+        "selector": "local",
     }
 
 
@@ -242,3 +244,28 @@ def test_a_loader_that_finds_no_model_means_step_a(cfg, fake_embedder, indexed) 
         assert client.get("/health").json()["reranker"] is False
         body = client.post("/ask", json={"question": "red rash"}).json()
     assert body["trace"]["gate"] == "cosine"
+
+
+# --- the model selector -----------------------------------------------------------------
+
+
+def test_the_selector_loader_runs_once_and_the_pick_decides(cfg, fake_embedder, indexed) -> None:
+    from app.select import Selection
+
+    calls = []
+
+    def loader(settings):
+        calls.append(settings)
+        return lambda question, candidates: Selection("none", "fake/model", 10, 1)
+
+    with TestClient(create_app(cfg, fake_embedder, None, loader)) as client:
+        assert client.get("/health").json()["selector"] == "llm"
+        body = client.post("/ask", json={"question": PLAIN}).json()
+    assert len(calls) == 1
+    assert body["status"] == "no_answer" and body["trace"]["selector"] == "llm"
+
+
+def test_without_a_selector_loader_nothing_is_sent_anywhere(cfg, fake_embedder, indexed) -> None:
+    with TestClient(create_app(cfg, fake_embedder)) as client:
+        assert client.get("/health").json()["selector"] == "local"
+        assert client.post("/ask", json={"question": PLAIN}).json()["trace"]["selector"] == "local"

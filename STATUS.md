@@ -27,9 +27,8 @@
   - **Open:** commit the above; the author's browser check of the page; whether to start Milestone 2 (design, then approval of new libraries).
 
 ## Next
-0. **How to resume:** Task 10 is committed; Milestone 1 (Step A) is built and measured. Offer the author: the browser check; the page-1260 check for blind-01; and the choice of what comes next (Milestone 2 design, or improving Step A: the 5 right-page-wrong-chunk failures suggest chunk or query changes). Do not install `anthropic` or `python-dotenv` without the author's approval.
-1. The author's browser check and the page-1260 check.
-2. Decide what comes next: Milestone 2 (Anthropic picks a chunk id; design first, needs approval for new libraries) or improvements to Step A. in the design's order (index, search, policy, ask, question file, eval, API and UI, full-book run).
+0. **How to resume:** Tasks 1-11 are committed (Task 11 = `8e65f37`); the browser check and the blind-01 page check are done (1260 is not valid for blind-01: its only mention is a preparedness note; the key stays 1265-1266). The Milestone 2 design is written in the design doc and awaits the author's review. Uncommitted: README (re-ranker command and switch), design doc, STATUS.
+1. Author reviews the Milestone 2 design section; then "Task 12": install `python-dotenv==1.2.4`, `app/select.py` (OpenRouter via httpx), ask/config/eval/main/UI changes, tests with a fake client; the live comparison run needs `OPENROUTER_API_KEY` in `.env`.
 
 ## Blockers / decisions
 - **Phase 1 complete, Gate: pass (author, 2026-11-26).** Evidence and carried-over notes: `docs/designs/spike_decisions.md` section 11. The eval should include page-edge dose questions.
@@ -41,6 +40,9 @@
 - Git: branch `main`, local identity for this repo only. Task 1 is committed (36e5687). Task 2 is committed (d0ebde6). Task 3 is committed (b3f8a8e). Task 4 is committed (1adae10). Task 5 is committed (c31c8b3). Task 6 is committed (b328fc5). Task 7's scaffolding and the first 30 questions are committed (f5c50a7). Task 8 is committed (d713980). The policy fix is committed (c6c7690). Task 9 is committed (ccdda50).
 
 ## Log
+- 2026-11-26: Task 12 built (not committed): `app/select.py` (OpenRouter via httpx, forced `choose_chunk` tool, strict reply check, one retry on timeout/5xx), `CLINIC_SELECTOR`/`CLINIC_MODEL`, `.env` loaded by python-dotenv, `ask(..., selector)` with fallback to the gate, `--compare` eval, UI/health/log fields; 518 tests (62 new), lint clean. ACCIDENT: one test read the real .env and made ONE real slice `--compare` run (about 85k tokens sent, Haiku); fixed (tests never read .env; key check happens before any call). That run: false answers 0, top-1 19/25 (Step A 12, + re-ranker 16), blind 3/5, 0 failed calls. Not yet a deliberate run on both scopes or with Sonnet.
+- 2026-11-26: Milestone 2 design revised for OpenRouter (httpx, no anthropic library; haiku-5-5 default, sonnet-5-5 comparison; author has OpenRouter credit, no Anthropic API credit); awaiting review.
+- 2026-11-26: Milestone 2 design written into the design doc (author: all recommended: model decides alone, fall back to Step A on failure, claude-haiku-5-5, re-ranker order); awaiting review before Task 12 (install pins, select.py).
 - 2026-11-26: Task 11 built (not committed): local cross-encoder re-ranker, score gate 1.75; top-1 64% slice, 65% full; 0 false answers; 456 tests.
 - 2026-11-26: Task 10 done: 20 answerable questions added; cutoff set to 0.38 (0 false answers on both scopes); top-1 48% slice, 52% full (threshold 70% not met); hit@5 88% and 81%. Milestone 1 measured.
 - 2026-11-26: Blind questions set valid for both scopes; fullonly-03 and fullonly-06 recorded as near-miss failures; blind-01 is a retrieval miss (not in top 5).

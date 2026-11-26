@@ -86,6 +86,16 @@ def why_summary(response: dict) -> list[str]:
         lines.append("Gate: re-ranker score (an answer needs a score at or above the cutoff)")
     else:
         lines.append("Gate: cosine distance (an answer needs a distance at or below the cutoff)")
+    if trace.get("selector") == "llm":
+        lines.append(
+            f"Chosen by the model {trace.get('llm_model')}: {trace.get('chosen_id')} "
+            "(the model decides alone; the gate below is for comparison)"
+        )
+    elif trace.get("selector") == "llm_failed":
+        lines.append(
+            f"The model call failed ({trace.get('selector_error')}); this result comes from "
+            "retrieval only."
+        )
     lines.append(
         f"Cutoff: {trace['cutoff']}; question length: {trace['question_chars']} characters"
     )
@@ -151,6 +161,8 @@ def show_response(response: dict) -> None:
     else:
         for line in notice_lines(response):
             getattr(st, kind)(line)
+    if response["trace"].get("selector") == "llm_failed":
+        st.caption("The model could not be reached, so this is the retrieval-only result.")
     with st.expander("Why this result"):
         for line in why_summary(response):
             st.write(line)

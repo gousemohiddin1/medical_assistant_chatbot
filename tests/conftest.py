@@ -46,3 +46,10 @@ def settings() -> Settings:
 @pytest.fixture
 def fake_embedder() -> FakeEmbedder:
     return FakeEmbedder()
+
+
+@pytest.fixture(autouse=True)
+def no_env_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never read the real .env (it may hold a live API key). A test of the .env loading
+    itself puts the real loader back and points REPO_ROOT at a temporary folder."""
+    monkeypatch.setattr("app.config.load_dotenv", lambda *args, **kwargs: False)

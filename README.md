@@ -27,6 +27,9 @@ Milestone 1, so export the variables in the shell before running a command:
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `CLINIC_SCOPE` | `slice` | `slice` (five page ranges, 188 pages) or `full` (the whole book) |
+| `CLINIC_SELECTOR` | `local` | `llm` makes a model (via OpenRouter) pick the chunk; needs `OPENROUTER_API_KEY` |
+| `CLINIC_MODEL` | `anthropic/claude-haiku-5.5` | The OpenRouter model id for the selector |
+| `CLINIC_RERANK` | on | `0` turns the local re-ranker off (Step A, distance only) |
 | `CLINIC_DEBUG` | off | `1` adds the question text to the log |
 | `CLINIC_API_URL` | `http://127.0.0.1:8001` | Where the UI finds the API |
 
@@ -41,7 +44,9 @@ The other settings (chunk sizes, excluded pages, slice ranges) live in `app/conf
 | Test | `pytest` (`pytest -m realpdf` also opens the real PDF) |
 | Lint | `ruff check . --fix && ruff format .` |
 | Build the index | `python -m app.index` |
-| Evaluate | `python -m app.eval [--calibrate]` |
+| Evaluate | `python -m app.eval [--calibrate] [--no-rerank]` |
+| Compare Step A with the model (sends text to OpenRouter) | `python -m app.eval --compare [--model ID ...]` |
+| Download the re-ranker model (once, ~91 MB) | `python -m app.rerank --download` |
 
 Start the API first, then the UI. After a new index is built, restart the API: it reads the index once at startup.
 

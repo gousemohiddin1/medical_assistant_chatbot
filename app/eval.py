@@ -2,13 +2,15 @@
 
 `python -m app.eval --calibrate` prints the best distance (and, with the re-ranker, the best
 score) of every answerable and off-book question, so the cutoff can be set between them.
-`--no-rerank` runs Step A (cosine only). Exit codes: 0 all fine, 1 an unanswerable
+`--no-rerank` runs Step A (cosine only). `--compare [--model ID ...]` asks the model selector
+(through OpenRouter; needs OPENROUTER_API_KEY) and prints it beside the Step A columns. Exit codes: 0 all fine, 1 an unanswerable
 question received an answer, 2 the run could not start (missing question file or index).
 """
 
 import argparse
 import dataclasses
 import json
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,8 +22,10 @@ from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
 from app.ask import AskResponse, Status, ask
 from app.config import REPO_ROOT, Settings, cache_path, load_settings, pdf_sha256
 from app.extract import load_cache
+from app.policy import OK, check_question
 from app.rerank import Scorer, load_reranker, rerank
-from app.search import open_collection, search
+from app.search import Hit, open_collection, search, within_cutoff, within_score
+from app.select import KEY_VARIABLE, NONE_ID, Selector, SelectorError, make_selector
 
 QUESTIONS_PATH = REPO_ROOT / "tests" / "questions.json"
 OFFBOOK_PATH = REPO_ROOT / "tests" / "offbook_questions.json"
@@ -461,9 +465,139 @@ def format_calibration(
     return "\n".join(lines)
 
 
+@dataclass
+class Column:
+    """One way of answering, scored on the same questions."""
+
+    name: str
+    right: int = 0  # answerable questions answered with the right chunk
+    answerable: int = 0
+    false_answers: int = 0  # unanswerable questions that received an answer
+    blind_right: int = 0
+    blind_total: int = 0
+    failures: int = 0  # model calls that failed (the answer fell back to the re-ranker gate)
+    tokens_sent: int = 0
+    tokens_received: int = 0
+
+    def add(self, question: Question, chosen: Hit | None) -> None:
+        if question.category in ANSWER_CATEGORIES:
+            right = chosen is not None and hit_is_right(question, chosen)
+            self.answerable += 1
+            self.right += right
+            if question.blind:
+                self.blind_total += 1
+                self.blind_right += right
+        elif chosen is not None:
+            self.false_answers += 1
+
+
+def hit_is_right(question: Question, hit: Hit) -> bool:
+    """The same test as `judge`: the cited PDF page is expected and the key phrase is in the text."""
+    return hit.pdf_index + 1 in question.expected_pages and (
+        not question.must_contain or squash(question.must_contain) in squash(hit.text)
+    )
+
+
+def compare(
+    questions: Sequence[Question],
+    collection: chromadb.Collection,
+    settings: Settings,
+    reranker: Scorer | None,
+    selectors: dict[str, Selector],
+) -> tuple[list[Column], int]:
+    """Score Step A, Step A with the re-ranker and each model on the same questions.
+
+    Each model is called once per question. Its "alone" column is what the app would answer
+    (a failed call falls back to the gate); the "only if the gate passes" column is computed from
+    the same picks. Questions the rules would refuse or send to emergency are left out: no column
+    sends them anywhere. Returns the columns and the number of questions left out.
+    """
+    cosine = Column("Step A, cosine only")
+    ranked_col = Column("Step A + re-ranker")
+    model_cols = {
+        m: (Column(f"model {m}"), Column(f"model {m}, only if the gate passes")) for m in selectors
+    }
+    left_out = 0
+    for original in questions:
+        question = for_scope(original, settings.scope)
+        if question is None or question.category not in (*ANSWER_CATEGORIES, "unanswerable"):
+            continue
+        if check_question(question.question).kind != OK:
+            left_out += 1
+            continue
+        hits = search(collection, question.question, settings.top_k)
+        cosine.add(question, within_cutoff(hits, settings.cutoff))
+        if reranker is not None and hits:
+            hits = rerank(reranker, question.question, hits)
+            gate = within_score(hits, settings.rerank_cutoff)
+            ranked_col.add(question, gate)
+        else:
+            gate = within_cutoff(hits, settings.cutoff)
+        by_id = {h.id: h for h in hits}
+        for model, selector in selectors.items():
+            alone, gated = model_cols[model]
+            try:
+                selection = selector(question.question, [(h.id, h.text) for h in hits])
+            except SelectorError:
+                alone.failures += 1
+                alone.add(question, gate)
+                gated.add(question, gate)
+                continue
+            alone.tokens_sent += selection.tokens_sent or 0
+            alone.tokens_received += selection.tokens_received or 0
+            chosen = None if selection.chunk_id == NONE_ID else by_id.get(selection.chunk_id)
+            alone.add(question, chosen)
+            gated.add(question, chosen if gate is not None else None)
+    columns = [cosine] + ([ranked_col] if reranker is not None else [])
+    for alone, gated in model_cols.values():
+        gated.failures, gated.tokens_sent, gated.tokens_received = (
+            alone.failures,
+            alone.tokens_sent,
+            alone.tokens_received,
+        )
+        columns += [alone, gated]
+    return columns, left_out
+
+
+def compare_exit_code(columns: Sequence[Column]) -> int:
+    """1 when a model column "alone" gave a false answer (the model alone must have none)."""
+    return (
+        1
+        if any(
+            c.false_answers
+            for c in columns
+            if c.name.startswith("model ") and "only if" not in c.name
+        )
+        else 0
+    )
+
+
+def format_compare(columns: Sequence[Column], left_out: int, scope: str) -> str:
+    lines = [f"scope: {scope}; questions left out because a rule handles them: {left_out}", ""]
+    lines.append(
+        f"{'column':<52}{'false answers':>14}{'top-1':>12}{'blind':>8}{'failed calls':>14}"
+    )
+    for c in columns:
+        top1 = f"{c.right} of {c.answerable}"
+        blind = f"{c.blind_right} of {c.blind_total}"
+        failed = str(c.failures) if c.name.startswith("model ") else ""
+        lines.append(f"{c.name:<52}{c.false_answers:>14}{top1:>12}{blind:>8}{failed:>14}")
+    for c in columns:
+        if c.tokens_sent or c.tokens_received:
+            if "only if" in c.name:
+                continue
+            lines.append(f"tokens for {c.name}: {c.tokens_sent} sent, {c.tokens_received} received")
+    lines.append("quotes are always the stored chunk text; the model only picks an id")
+    return "\n".join(lines)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Evaluate the assistant on the question file.")
     parser.add_argument("--calibrate", action="store_true", help="print best distances only")
+    parser.add_argument("--compare", action="store_true", help="also ask the model selector")
+    parser.add_argument(
+        "--model", action="append", help="a model id for --compare (repeat for more columns)"
+    )
     parser.add_argument("--no-rerank", action="store_true", help="run Step A: cosine only")
     parser.add_argument("--questions", type=Path, default=QUESTIONS_PATH)
     parser.add_argument("--offbook", type=Path, default=OFFBOOK_PATH)
@@ -474,6 +608,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         offbook = load_offbook(args.offbook) if args.calibrate else []
     except (OSError, ValueError) as error:
         print(error)
+        return 2
+    if args.compare and not os.environ.get(KEY_VARIABLE):
+        print(f"--compare needs {KEY_VARIABLE} (put it in .env).")
         return 2
     if not settings.pdf_path.exists() or not settings.chroma_dir.exists():
         print("The PDF or the index is missing. Run: python -m app.index")
@@ -492,6 +629,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.no_rerank:
         settings = dataclasses.replace(settings, rerank=False)
     reranker = load_reranker(settings)
+    if args.compare:
+        models = args.model or [settings.llm_model]
+        selectors = {m: make_selector(settings, m) for m in models}
+        columns, left_out = compare(questions, collection, settings, reranker, selectors)
+        print(format_compare(columns, left_out, settings.scope))
+        return compare_exit_code(columns)
     gate = "re-ranker score" if reranker else "cosine distance (Step A)"
     if args.calibrate:
         rows = calibrate(questions, offbook, collection, settings, reranker)

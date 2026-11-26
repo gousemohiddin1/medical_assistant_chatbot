@@ -477,3 +477,130 @@ def test_the_log_line_has_the_gate_and_the_scores_but_no_question(cfg, collectio
     ask(question, collection, cfg, PAGES)
     plain = json.loads(cfg.log_path.read_text().splitlines()[-1])
     assert plain["gate"] == "cosine" and "score" not in plain["hits"][0]
+
+
+# --- the model selector -------------------------------------------------------------------
+
+QUESTION = "measles begins with fever cough rash"
+
+
+def picks(chunk_id: str):
+    """A fake selector that always returns `chunk_id` and records what it was given."""
+    from app.select import Selection
+
+    seen: list[tuple[str, list]] = []
+
+    def selector(question, candidates):
+        seen.append((question, list(candidates)))
+        return Selection(chunk_id, "fake/model", 100, 5)
+
+    selector.seen = seen
+    return selector
+
+
+def test_the_model_pick_decides_alone_and_the_stored_chunk_is_quoted(cfg, collection) -> None:
+    selector = picks("nolabel")
+    response = ask(QUESTION, collection, cfg, PAGES, None, selector)
+    assert response.status == Status.ANSWER
+    assert response.quote == stored_text(collection, "nolabel")
+    trace = response.trace
+    assert (trace.selector, trace.chosen_id, trace.llm_model) == ("llm", "nolabel", "fake/model")
+    assert (trace.tokens_sent, trace.tokens_received) == (100, 5)
+
+
+def test_the_model_sees_only_the_ids_and_stored_texts_of_the_top_hits(cfg, collection) -> None:
+    selector = picks("none")
+    response = ask(QUESTION, collection, cfg, PAGES, None, selector)
+    question, candidates = selector.seen[0]
+    assert question == QUESTION and len(candidates) == cfg.top_k
+    assert [i for i, _ in candidates] == [h.id for h in response.trace.hits]
+    assert all(text == stored_text(collection, i) for i, text in candidates)
+
+
+def test_none_from_the_model_is_no_answer_even_when_the_gate_would_pass(cfg, collection) -> None:
+    assert ask(QUESTION, collection, cfg, PAGES).status == Status.ANSWER
+    response = ask(QUESTION, collection, cfg, PAGES, None, picks("none"))
+    assert response.status == Status.NO_ANSWER and response.quote is None
+    assert response.trace.selector == "llm" and response.trace.chosen_id == "none"
+
+
+def test_the_model_can_answer_when_the_gate_would_say_no(cfg, collection) -> None:
+    question = "zebra quantum lattice"
+    assert ask(question, collection, cfg, PAGES).status == Status.NO_ANSWER
+    from app.select import Selection
+
+    def first(q, candidates):
+        return Selection(candidates[0][0], "fake/model")
+
+    response = ask(question, collection, cfg, PAGES, None, first)
+    assert response.status == Status.ANSWER
+    assert response.quote == stored_text(collection, response.trace.hits[0].id)
+    assert response.trace.hits[0].distance > cfg.cutoff
+
+
+def test_the_model_gets_the_chunks_in_reranker_order(cfg, collection) -> None:
+    selector = picks("none")
+    ask(QUESTION, collection, cfg, PAGES, scorer_for({PLAIN + " x": 4.0}), selector)
+    assert selector.seen[0][1][0][0] == "nolabel"
+
+
+def test_an_id_the_model_was_not_given_falls_back_and_is_labelled(cfg, collection) -> None:
+    response = ask(QUESTION, collection, cfg, PAGES, None, picks("made-up-id"))
+    assert response.status == Status.ANSWER and response.quote == PLAIN
+    assert (response.trace.selector, response.trace.selector_error) == ("llm_failed", "bad_id")
+
+
+def test_a_failed_call_falls_back_to_the_gate_answer(cfg, collection) -> None:
+    from app.select import SelectorError
+
+    def failing(question, candidates):
+        raise SelectorError("timeout")
+
+    response = ask(QUESTION, collection, cfg, PAGES, None, failing)
+    assert response.status == Status.ANSWER and response.quote == PLAIN
+    assert (response.trace.selector, response.trace.selector_error) == ("llm_failed", "timeout")
+    no = ask("zebra quantum lattice", collection, cfg, PAGES, None, failing)
+    assert no.status == Status.NO_ANSWER and no.trace.selector == "llm_failed"
+
+
+def test_an_unexpected_selector_error_also_falls_back(cfg, collection) -> None:
+    def broken(question, candidates):
+        raise RuntimeError("bug")
+
+    response = ask(QUESTION, collection, cfg, PAGES, None, broken)
+    assert response.status == Status.ANSWER
+    assert response.trace.selector_error == "unexpected"
+
+
+def test_rules_never_reach_the_selector(cfg, collection) -> None:
+    selector = picks("plain")
+    for question in ("I am having chest pain right now", "Does my patient have meningitis?"):
+        assert ask(question, collection, cfg, PAGES, None, selector).status in (
+            Status.EMERGENCY,
+            Status.REFUSED,
+        )
+    assert selector.seen == []
+
+
+def test_no_selector_means_local(cfg, collection) -> None:
+    trace = ask(QUESTION, collection, cfg, PAGES).trace
+    assert trace.selector == "local" and trace.chosen_id is None and trace.selector_error is None
+
+
+def test_the_log_line_records_the_selector_but_neither_the_question_nor_a_key(
+    cfg, collection, monkeypatch
+) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-secret")
+    ask(QUESTION, collection, cfg, PAGES, None, picks("plain"))
+    raw = cfg.log_path.read_text()
+    line = json.loads(raw.splitlines()[-1])
+    assert line["selector"] == "llm" and line["chosen_id"] == "plain"
+    assert (line["llm_model"], line["tokens_sent"], line["tokens_received"]) == (
+        "fake/model",
+        100,
+        5,
+    )
+    assert "question" not in line and QUESTION not in raw and "sk-or-secret" not in raw
+    ask(QUESTION, collection, cfg, PAGES)
+    local = json.loads(cfg.log_path.read_text().splitlines()[-1])
+    assert local["selector"] == "local" and "chosen_id" not in local

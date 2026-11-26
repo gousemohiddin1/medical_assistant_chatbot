@@ -319,3 +319,15 @@ def test_why_summary_names_the_gate() -> None:
     assert any("Cutoff: 1.75" in line for line in reranked)
     cosine = ui.why_summary(other("answer"))
     assert any(line.startswith("Gate: cosine distance") for line in cosine)
+
+
+def test_why_summary_names_the_model_and_the_fallback() -> None:
+    chosen = {**TRACE, "selector": "llm", "llm_model": "m/x", "chosen_id": "c1"}
+    assert any(
+        "Chosen by the model m/x: c1" in line
+        for line in ui.why_summary(other("answer", trace=chosen))
+    )
+    failed = {**TRACE, "selector": "llm_failed", "selector_error": "timeout"}
+    lines = ui.why_summary(other("answer", trace=failed))
+    assert any("model call failed (timeout)" in line and "retrieval only" in line for line in lines)
+    assert not any("model" in line for line in ui.why_summary(other("answer")))

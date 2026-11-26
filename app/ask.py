@@ -36,6 +36,7 @@ from app.policy import (
 )
 from app.rerank import Scorer, rerank
 from app.search import Hit, search, within_cutoff, within_score
+from app.select import NONE_ID, Selector, SelectorError
 
 SNIPPET_CHARS = 300
 
@@ -80,6 +81,12 @@ class Trace(BaseModel):
     hits: list[TraceHit] = Field(default_factory=list)
     cutoff: float  # the cutoff of the gate that was used: a distance or a re-ranker score
     gate: str = "cosine"  # "rerank" when the re-ranker scored the hits, otherwise "cosine"
+    selector: str = "local"  # "llm" (the model chose), "llm_failed" (fell back) or "local"
+    chosen_id: str | None = None  # the id the model returned ("none" included), when it chose
+    llm_model: str | None = None
+    selector_error: str | None = None  # a short reason code when the model call failed
+    tokens_sent: int | None = None
+    tokens_received: int | None = None
     question_chars: int  # the length only: the question text is never in a trace
 
 
@@ -198,11 +205,16 @@ def ask(
     settings: Settings,
     raw_pages: dict[int, str] | None = None,
     reranker: Scorer | None = None,
+    selector: Selector | None = None,
 ) -> AskResponse:
     """Answer one question. The question length limit belongs to the API, not to this function.
 
     With a `reranker` the search results are re-ordered by its score and the score decides
     "I don't know". Without one (or if it fails) the cosine distance decides, as in Step A.
+
+    With a `selector` (the optional model) the model picks one of the hits by id, or none, and
+    that pick decides alone. If the model call fails, the answer falls back to the gate above and
+    the trace says so. The model never writes the quote: the stored chunk is printed.
     """
     request_id = uuid.uuid4().hex
     verdict = check_question(question)
@@ -231,6 +243,8 @@ def ask(
             best = within_score(hits, settings.rerank_cutoff)
         else:
             best = within_cutoff(hits, settings.cutoff)
+        if selector is not None and hits:
+            best = select_hit(selector, question, hits, trace, best)
         if best is None:
             response = AskResponse(
                 status=Status.NO_ANSWER, request_id=request_id, message=NO_ANSWER, trace=trace
@@ -247,6 +261,26 @@ def ask(
     except Exception:  # noqa: BLE001 - logging is best effort and must not change the answer
         print("warning: the log line could not be written", file=sys.stderr)
     return response
+
+
+def select_hit(
+    selector: Selector, question: str, hits: list[Hit], trace: Trace, fallback: Hit | None
+) -> Hit | None:
+    """The hit the model chose (None for "none"), or `fallback` when the model call failed."""
+    try:
+        selection = selector(question, [(h.id, h.text) for h in hits])
+        chosen = {h.id: h for h in hits}.get(selection.chunk_id)
+        if chosen is None and selection.chunk_id != NONE_ID:
+            raise SelectorError("bad_id")  # the model named something it was not given
+    except SelectorError as error:
+        trace.selector, trace.selector_error = "llm_failed", error.reason
+        return fallback
+    except Exception:  # noqa: BLE001 - a selector bug must fall back to Step A, not crash
+        trace.selector, trace.selector_error = "llm_failed", "unexpected"
+        return fallback
+    trace.selector, trace.chosen_id, trace.llm_model = "llm", selection.chunk_id, selection.model
+    trace.tokens_sent, trace.tokens_received = selection.tokens_sent, selection.tokens_received
+    return chosen
 
 
 def rule_response(verdict: Verdict, request_id: str, trace: Trace) -> AskResponse:
@@ -287,6 +321,13 @@ def log_trace(response: AskResponse, settings: Settings, question: str | None = 
         for h in response.trace.hits
     ]
     record["gate"] = response.trace.gate
+    record["selector"] = response.trace.selector
+    if response.trace.selector != "local":
+        record["llm_model"] = response.trace.llm_model
+        record["chosen_id"] = response.trace.chosen_id
+        record["selector_error"] = response.trace.selector_error
+        record["tokens_sent"] = response.trace.tokens_sent
+        record["tokens_received"] = response.trace.tokens_received
     record["cutoff"] = response.trace.cutoff
     record["question_chars"] = response.trace.question_chars
     if settings.debug and question is not None:

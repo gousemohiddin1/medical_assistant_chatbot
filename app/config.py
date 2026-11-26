@@ -11,9 +11,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO_ROOT / "data"
 SCOPES = ("slice", "full")
+SELECTORS = ("local", "llm")
 DOC_NAME = "Merck Manual 19th ed."  # the name shown in every framing line and citation
 HASH_LENGTH = 8
 HASH_READ_BYTES = 1024 * 1024
@@ -76,6 +79,14 @@ class Settings:
     rerank: bool = True
     rerank_model_dir: Path = DATA_DIR / "models" / "ms-marco-MiniLM-L-6-v2"
     rerank_cutoff: float = 1.75
+    # The optional model selector (Milestone 2, Task 12). "local" is Step A; "llm" sends the
+    # question and the top chunks to OpenRouter. The key (OPENROUTER_API_KEY) is read from the
+    # environment and never kept in Settings.
+    selector: str = "local"
+    llm_model: str = "anthropic/claude-haiku-5.5"
+    llm_timeout_s: float = 20.0
+    llm_max_tokens: int = 200
+    llm_base_url: str = "https://openrouter.ai/api/v1"
     cleanup_version: str = "1"  # raise it when the cleanup rules change
     embedder_name: str = "all-MiniLM-L6-v2"  # spike step 6
     chroma_batch_size: int = 500  # spike step 7: Chroma's limit is 5,461
@@ -85,16 +96,27 @@ class Settings:
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
-    """Settings with CLINIC_SCOPE, CLINIC_DEBUG, CLINIC_RERANK (0 turns the re-ranker off) and
-    CLINIC_API_URL read from the environment."""
-    env = os.environ if env is None else env
+    """Settings from the environment: CLINIC_SCOPE, CLINIC_DEBUG, CLINIC_RERANK (0 turns the
+    re-ranker off), CLINIC_SELECTOR (local or llm), CLINIC_MODEL and CLINIC_API_URL.
+
+    When `env` is not given the real environment is used, after loading `.env` from the
+    repository root (values already set in the shell win). A given `env` never reads `.env`.
+    """
+    if env is None:
+        load_dotenv(REPO_ROOT / ".env", override=False)
+        env = os.environ
     scope = env.get("CLINIC_SCOPE", "slice")
     if scope not in SCOPES:
         raise ValueError(f"CLINIC_SCOPE must be 'slice' or 'full', not {scope!r}")
+    selector = env.get("CLINIC_SELECTOR") or "local"
+    if selector not in SELECTORS:
+        raise ValueError(f"CLINIC_SELECTOR must be 'local' or 'llm', not {selector!r}")
     return Settings(
         scope=scope,
         debug=env.get("CLINIC_DEBUG") == "1",
         rerank=env.get("CLINIC_RERANK") != "0",
+        selector=selector,
+        llm_model=env.get("CLINIC_MODEL") or Settings.llm_model,
         api_url=env.get("CLINIC_API_URL") or Settings.api_url,
     )
 

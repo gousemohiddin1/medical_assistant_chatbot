@@ -174,3 +174,48 @@ def test_the_rerank_settings_do_not_change_the_collection_name() -> None:
     base = load_settings({})
     other = dataclasses.replace(base, rerank=False, rerank_cutoff=9.0)
     assert collection_name(base, "ab" * 32) == collection_name(other, "ab" * 32)
+
+
+def test_load_settings_reads_the_selector_and_the_model() -> None:
+    assert load_settings({}).selector == "local"
+    on = load_settings({"CLINIC_SELECTOR": "llm", "CLINIC_MODEL": "anthropic/claude-sonnet-5.5"})
+    assert (on.selector, on.llm_model) == ("llm", "anthropic/claude-sonnet-5.5")
+    assert load_settings({"CLINIC_MODEL": ""}).llm_model == "anthropic/claude-haiku-5.5"
+
+
+def test_load_settings_rejects_an_unknown_selector() -> None:
+    with pytest.raises(ValueError, match="CLINIC_SELECTOR"):
+        load_settings({"CLINIC_SELECTOR": "gpt"})
+
+
+def test_the_real_environment_run_loads_the_env_file_without_overriding_the_shell(
+    tmp_path, monkeypatch
+) -> None:
+    import dotenv
+
+    from app import config
+
+    (tmp_path / ".env").write_text("CLINIC_SCOPE=full\nCLINIC_MODEL=from/file\n")
+    monkeypatch.setattr(config, "load_dotenv", dotenv.load_dotenv)
+    monkeypatch.setattr(config, "REPO_ROOT", tmp_path)
+    monkeypatch.delenv("CLINIC_SCOPE", raising=False)
+    monkeypatch.delenv("CLINIC_MODEL", raising=False)
+    monkeypatch.setenv("CLINIC_MODEL", "from/shell")
+    result = load_settings()
+    assert result.scope == "full" and result.llm_model == "from/shell"
+    monkeypatch.delenv("CLINIC_SCOPE", raising=False)
+
+
+def test_a_given_env_never_reads_the_env_file(tmp_path, monkeypatch) -> None:
+    import dotenv
+
+    from app import config
+
+    (tmp_path / ".env").write_text("CLINIC_SCOPE=full\n")
+    monkeypatch.setattr(config, "load_dotenv", dotenv.load_dotenv)
+    monkeypatch.setattr(config, "REPO_ROOT", tmp_path)
+    monkeypatch.delenv("CLINIC_SCOPE", raising=False)
+    assert load_settings({}).scope == "slice"
+    import os
+
+    assert "CLINIC_SCOPE" not in os.environ
