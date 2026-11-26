@@ -14,6 +14,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO_ROOT / "data"
 SCOPES = ("slice", "full")
+DOC_NAME = "Merck Manual 19th ed."  # the name shown in every framing line and citation
 HASH_LENGTH = 8
 HASH_READ_BYTES = 1024 * 1024
 
@@ -53,7 +54,7 @@ ABBREVIATIONS: tuple[str, ...] = (
 @dataclass(frozen=True)
 class Settings:
     pdf_path: Path = DATA_DIR / "medical_diagnosis_manual.pdf"
-    doc_name: str = "The Merck Manual of Diagnosis & Therapy, 19th Edition"
+    doc_name: str = DOC_NAME
     chroma_dir: Path = DATA_DIR / "chroma"
     cache_dir: Path = DATA_DIR / "cache"
     log_path: Path = DATA_DIR / "logs" / "ask.jsonl"
@@ -64,9 +65,9 @@ class Settings:
     chunk_max_chars: int = 800  # spike step 6
     abbreviations: tuple[str, ...] = ABBREVIATIONS
     top_k: int = 5
-    # Provisional: spike step 7 saw an unrelated question at 0.85 and true matches at 0.25
-    # to 0.48, with a near miss at 0.45. Task 11 calibrates it with the author's questions.
-    cutoff: float = 0.6
+    # Provisional, as in the design: Task 11 calibrates it with the author's questions. Spike
+    # step 7 saw an unrelated question at 0.85, true matches at 0.25 to 0.48 and a near miss at 0.45.
+    cutoff: float = 0.5
     cleanup_version: str = "1"  # raise it when the cleanup rules change
     embedder_name: str = "all-MiniLM-L6-v2"  # spike step 6
     chroma_batch_size: int = 500  # spike step 7: Chroma's limit is 5,461

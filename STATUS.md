@@ -15,12 +15,14 @@
 - **Phase 1, step 1 (Environment): done.** Python 3.13.7 in `.venv/`; pypdf 7.1.1, chromadb 1.5.9, onnxruntime 1.32.0, fastapi, uvicorn, streamlit, httpx, pytest and ruff installed and importing. `.gitignore` and `spike/env_check.py` created. CLAUDE.md and the design now say Python 3.13.
 
 ## In progress
-- **Phase 2, Task 4 (search): done and committed.** `app/search.py` (`Hit` with `placeholders`, `open_collection`, `hit_from_row`, `search`, `within_cutoff`) and `tests/test_search.py` (19 tests); 165 tests pass, `ruff` clean. On the slice index (977 chunks) a sample run with the real embedder: aspirin-sensitive asthma gives the right page first (0.320, eBook p. 2045); epinephrine in cardiac arrest gives eBook p. 2406 first (0.310) but the top chunk is not obviously the dose chunk (Milestone 2's chunk choice and Task 11's calibration handle that); sourdough bread gives 0.769 at best, above the 0.6 cutoff, so "I don't know". Design `Hit` and the `search.py` contract updated.
+- **Phase 2, Task 5 (rule check): done and committed.** `app/policy.py` (`Verdict`, `Rule`, `RULES` with the five rules e1, e2, r1, r2, r3, `normalize_question`, `check_question`, `refusal_message`, `message_for`, `where_text`, `build_framing`, and all fixed message constants) and `tests/test_policy.py` (73 tests, including all 20 rows of the design's acceptance list); 239 tests pass, `ruff` clean. The author set the borderline verdicts: the anaphylaxis dose question is an emergency; the stroke-risk question is ok. Config changed to match the design table: `doc_name` "Merck Manual 19th ed." and `cutoff` 0.5 (slice index rebuilt, 977 chunks, the new doc name is stored).
+  - Message wording: the design's text, approved by the author with the commit (2026-11-26).
+  - Still to do in Task 6: the log and trace test (no part of a refused question in a log line or trace); Task 5 tests only that a `Verdict` has no text field.
 
 ## Next
-0. **How to resume:** Task 4 is committed. Explain Task 5 (rule check: `app/policy.py`, `tests/test_policy.py`) to the author before starting it.
-1. Phase 2 Task 5: rule check. The author wants an explanation before each task starts.
-2. Then Tasks 6 to 12 in the design's order (index, search, policy, ask, question file, eval, API and UI, full-book run).
+0. **How to resume:** Task 5 is committed. Explain Task 6 (the answer path: `app/ask.py`, `tests/test_ask.py`) to the author before starting it. It must also finish the log and trace test left over from Task 5.
+1. Phase 2 Task 6: the answer path.
+2. Then Tasks 7 to 12 in the design's order (index, search, policy, ask, question file, eval, API and UI, full-book run).
 
 ## Blockers / decisions
 - **Phase 1 complete, Gate: pass (author, 2026-11-26).** Evidence and carried-over notes: `docs/designs/spike_decisions.md` section 11. The eval should include page-edge dose questions.
@@ -29,9 +31,10 @@
 - Python 3.13 (3.12 is not installed; the author chose 3.13).
 - `httpx2` and `httpcore2` are installed as dependencies of chromadb and related packages.
 - Spike scripts live in `spike/` and are exempt from the "test for every new function" rule. `ruff format` at line length 100 reformatted them (formatting only).
-- Git: branch `main`, local identity for this repo only. Task 1 is committed (36e5687). Task 2 is committed (d0ebde6). Task 3 is committed (b3f8a8e). Task 4 is committed.
+- Git: branch `main`, local identity for this repo only. Task 1 is committed (36e5687). Task 2 is committed (d0ebde6). Task 3 is committed (b3f8a8e). Task 4 is committed (1adae10). Task 5 is committed.
 
 ## Log
+- 2026-11-26: Phase 2 Task 5 done: policy.py, 73 tests; borderline verdicts set; doc name and cutoff aligned with the design; slice index rebuilt.
 - 2026-11-26: Phase 2 Task 4 done: search.py, 19 tests; sample queries on the slice index return the expected pages.
 - 2026-11-26: Phase 2 Task 3 done: index.py, 46 tests; slice indexed (977 chunks, 17 s).
 - 2026-11-26: Phase 2 Task 2 done: extract.py, 70 unit tests and 5 real-PDF tests; output identical to the spike's cleanup on all pages.

@@ -27,6 +27,8 @@ def test_defaults_hold_the_spike_values(settings: Settings) -> None:
     assert settings.excluded_ranges == ((1, 62), (3674, 4114))
     assert settings.slice_ranges == SLICE_RANGES
     assert sum(last - first + 1 for first, last in SLICE_RANGES) == 188
+    assert settings.doc_name == "Merck Manual 19th ed."
+    assert settings.top_k == 5 and settings.cutoff == 0.5  # the cutoff is provisional
     assert settings.question_max_chars == 1000
     assert settings.api_url == "http://127.0.0.1:8000"
     assert settings.debug is False
