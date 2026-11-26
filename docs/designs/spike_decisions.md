@@ -292,7 +292,13 @@ Checked with `spike/findings.py` over the cached text of all 4,114 pages. Output
 
 ## 9. Time, chunk count and size estimates (step 9)
 
-Not yet measured: step 9 has not run.
+* **Scripts and date:** `spike/timing.py` (2026-11-26) and a larger one-off run of the same code on about 800 pages. Embedder: Chroma's default (local, onnxruntime). All times are on the author's machine.
+* **Chunk count (whole book, body pages only, maximum 800 characters; contents and back-of-book index left out):** 3,591 body pages (printed page below 3600 with text) give **17,448 chunks** and 11,563,724 characters: 3,220 characters per page, 4.86 chunks per page, 663 characters per chunk. The sample (35 pages, 157 chunks) gives 4.5 chunks per page, so it agrees within about 8%. The design's guess was about 12,000 chunks; the real count is 45% higher.
+* **Embedding time:** 7.0 to 7.7 ms per chunk: 157 chunks in 1.2 s, and 3,805 chunks (pages labelled 200 to 999) in 26.8 s with the Chroma write included (7.0 ms per chunk). The first call (model load) takes 0.17 s. Whole book: 17,448 x 7.0 ms = **2.0 minutes** to embed and write.
+* **Other times:** extraction 165 s (step 3, 0.040 s per page); cleanup of the whole book 2.9 s; chunking 0.5 s. **Whole index time: about 5 minutes.** The 200-page development slice would take about 10 seconds.
+* **Disk:** Chroma folder per chunk shrinks as the collection grows: 12.1 kB (157 chunks), 10.9 kB (1,000), **7.1 kB (3,805, 26.9 MB)**. A floor estimate for 17,448 chunks is 7 kB x 17,448 = **about 124 MB** (it should fall a little further with size). Raw-page cache (`pages_raw.jsonl`, with the watermark): 14.3 MB. Embedder model on disk: about 170 MB (outside the repository, step 6). Everything generated sits under `data/` or `~/.cache/`, both outside git.
+* **Meaning for the plan:** the full book indexes in about 5 minutes, so the development slice is for writing and checking the question file by hand (the author reads about 200 pages), not for speed. The settings hash still rebuilds the collection when a setting changes, which now costs about 2 minutes of embedding.
+* **No threshold in the design for this step;** the author decides whether the numbers change the plan.
 
 ## 10. Slice ranges proposed (step 10)
 
