@@ -5,6 +5,7 @@ target-version = "py313"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+addopts = "-m 'not realpdf'"
 markers = [
     "realpdf: opens the real Merck PDF in data/ (skipped when the file is missing)",
 ]
