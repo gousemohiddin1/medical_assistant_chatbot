@@ -16,14 +16,13 @@ from dataclasses import dataclass
 
 import httpx
 
-from app.config import Settings
+from app.config import TOOL_CHOICES, Settings
 from app.policy import SELECTOR_PROMPT
 
 NONE_ID = "none"
 TOOL_NAME = "choose_chunk"
 KEY_VARIABLE = "OPENROUTER_API_KEY"
 PROVIDER = "anthropic"  # the request asks OpenRouter to use only this provider, no fallback
-TOOL_CHOICES = ("force", "auto")  # "auto" is for models that reject a forced tool choice
 RETRY_STATUS_FROM = 500  # a 5xx status or a timeout gets one retry; a 4xx does not
 
 # (chunk id, stored text) for each candidate, in the order the model should see them
@@ -107,8 +106,8 @@ def parse_reply(body: object, ids: Sequence[str], model: str) -> Selection:
     calls = message.get("tool_calls") or []
     if not isinstance(calls, list) or len(calls) != 1:
         raise SelectorError("no_tool_call" if not calls else "many_tool_calls")
-    if (message.get("content") or "").strip():
-        raise SelectorError("extra_text")
+    # Any text beside the tool call is ignored (models often add a sentence under "auto"): only
+    # the chosen id is used, and it is checked below.
     function = calls[0].get("function") if isinstance(calls[0], dict) else None
     if not isinstance(function, dict) or function.get("name") != TOOL_NAME:
         raise SelectorError("wrong_tool")

@@ -604,3 +604,53 @@ def test_the_log_line_records_the_selector_but_neither_the_question_nor_a_key(
     ask(QUESTION, collection, cfg, PAGES)
     local = json.loads(cfg.log_path.read_text().splitlines()[-1])
     assert local["selector"] == "local" and "chosen_id" not in local
+
+
+def test_a_question_with_patient_details_is_never_sent_to_the_selector(cfg, collection) -> None:
+    selector = picks("none")
+    question = "My 72-year-old patient: measles begins with fever cough rash"
+    response = ask(question, collection, cfg, PAGES, None, selector)
+    assert selector.seen == []
+    assert (response.trace.selector, response.trace.selector_error) == (
+        "withheld",
+        "patient_details",
+    )
+    assert response.trace.chosen_id is None and response.trace.llm_model is None
+
+
+def test_a_withheld_question_gets_the_local_answer(cfg, collection) -> None:
+    local = ask("my measles begins with fever cough rash", collection, cfg, PAGES)
+    withheld = ask(
+        "my measles begins with fever cough rash", collection, cfg, PAGES, None, picks("none")
+    )
+    assert withheld.status == local.status and withheld.quote == local.quote
+
+
+def test_the_withheld_label_is_logged_without_the_question(cfg, collection) -> None:
+    ask("my measles begins with fever cough rash", collection, cfg, PAGES, None, picks("none"))
+    raw = cfg.log_path.read_text()
+    line = json.loads(raw.splitlines()[-1])
+    assert line["selector"] == "withheld" and line["selector_error"] == "patient_details"
+    assert "my measles" not in raw
+
+
+def test_two_threads_asking_first_never_add_two_log_handlers(tmp_path) -> None:
+    import logging
+    import threading
+
+    from app.ask import file_logger
+
+    path = tmp_path / "race" / "ask.jsonl"
+    barrier = threading.Barrier(8)
+
+    def first_request() -> None:
+        barrier.wait()
+        file_logger(path)
+
+    threads = [threading.Thread(target=first_request) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    logger = logging.getLogger(f"clinic.ask.{path}")
+    assert len(logger.handlers) == 1

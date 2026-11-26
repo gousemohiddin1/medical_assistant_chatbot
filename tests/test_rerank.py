@@ -225,3 +225,42 @@ def test_main_download_reports_success_and_failure(monkeypatch, tmp_path, capsys
     monkeypatch.setattr(rerank_module, "download_model", fail)
     assert main(["--download"]) == 1
     assert "download failed: no good" in capsys.readouterr().out
+
+
+# --- a broken model file must never stop the API from starting ---------------------------------
+
+
+def _model_dir(tmp_path, monkeypatch):
+    (tmp_path / "onnx").mkdir()
+    (tmp_path / MODEL_FILE).write_bytes(b"fake model")
+    (tmp_path / TOKENIZER_FILE).write_text("not a tokenizer")
+    monkeypatch.setattr(rerank_module, "MODEL_SHA256", file_sha256_of(b"fake model"))
+    return tmp_path
+
+
+def test_a_corrupt_tokenizer_means_no_reranker_not_a_crash(settings, tmp_path, monkeypatch, capsys):
+    cfg = dataclasses.replace(settings, rerank_model_dir=_model_dir(tmp_path, monkeypatch))
+    assert load_reranker(cfg) is None
+    assert "could not be loaded" in capsys.readouterr().err
+
+
+def test_a_model_session_that_cannot_start_means_no_reranker(
+    settings, tmp_path, monkeypatch, capsys
+):
+    cfg = dataclasses.replace(settings, rerank_model_dir=_model_dir(tmp_path, monkeypatch))
+
+    class Tok:
+        def enable_truncation(self, **kwargs):
+            pass
+
+        def enable_padding(self, **kwargs):
+            pass
+
+    monkeypatch.setattr(rerank_module.Tokenizer, "from_file", staticmethod(lambda path: Tok()))
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("unsupported model")
+
+    monkeypatch.setattr(rerank_module.onnxruntime, "InferenceSession", broken)
+    assert load_reranker(cfg) is None
+    assert "could not be loaded" in capsys.readouterr().err

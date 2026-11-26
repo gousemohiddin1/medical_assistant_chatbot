@@ -52,7 +52,10 @@ RELATIVES = (
     "friend|colleague|coworker|neighbor|neighbour|child|baby|infant"
 )
 ROLES = f"patient|client|resident|man|woman|{RELATIVES}"
-PERSON = rf"(?:he|she|they|someone|somebody|(?:the|a|my|our|this|that) (?:{ROLES}))"
+PERSON = (
+    rf"(?:he|she|they|someone|somebody|(?:the|a|my|our|this|that) (?:{ROLES})"
+    r"|(?:patient|client|resident))"  # a bare role word ("patient is seizing") counts too
+)
 SPECIFIC = rf"(?:my|our|this|that|his|her|their) (?:patient|client|resident|{RELATIVES})"
 # Swallowing or taking something harmful.
 TAKEN = r"(?:took|taken|swallowed|ingested|injected|inhaled)"
@@ -65,8 +68,14 @@ HARMFUL_THING = (
     r"(?:(?:a |an |the |some )?(?:(?:button |coin |lithium )?batter(?:y|ies)|magnets?|bleach|"
     r"poison|detergent|antifreeze|pesticide|cleaning (?:fluid|product)s?))"
 )
-TAKEN_HARM = rf"{TAKEN} (?:{AMOUNT}|{HARMFUL_THING})"
+# "ate" and "drank" count only with a harmful thing ("ate too much" alone is a normal meal).
+TAKEN_HARM = (
+    rf"(?:{TAKEN} (?:{AMOUNT}|{HARMFUL_THING})"
+    rf"|(?:ate|eaten|eating|drank|drunk|drinking) {HARMFUL_THING})"
+)
 CHEST = r"(?:crushing|severe|sudden|terrible|bad|sharp) chest (?:pain|pressure|tightness)"
+# For a specific person who is having it now, plain chest pain is enough.
+CHEST_NOW = rf"(?:{CHEST}|chest (?:pain|pressure|tightness))"
 # What the person is doing right now.
 URGENT_STATE = (
     r"(?:not breathing|stopped breathing|unconscious|unresponsive|seizing|convulsing|choking|"
@@ -76,7 +85,7 @@ URGENT_STATE = (
     r"bleeding (?:heavily|badly|profusely|out)|"
     r"bleeding (?:and |but )?(?:it |that )?(?:won't|will not|doesn't|does not) stop|"
     r"overdos(?:ed|ing)|having (?:a |an )?(?:seizure|heart attack|stroke|anaphyla\w+|"
-    rf"cardiac arrest|asthma attack)|(?:has|is having|complains of|complaining of) {CHEST}|"
+    rf"cardiac arrest|asthma attack)|(?:has|is having|having|complains of|complaining of) {CHEST_NOW}|"
     rf"{TAKEN_HARM})"
 )
 CANNOT = r"(?:can't|cannot|can not|isn't|is not|won't|unable to) (?:breathe|breathing|wake up)"
@@ -101,6 +110,12 @@ RULES: tuple[Rule, ...] = (
             r"|\bi(?:'m| am) (?:going|about) to (?:die|kill myself)\b"
             r"|\b(?:kill|hurt|harm) myself\b"
             r"|\bi(?:'m| am| feel| have been feeling) suicidal\b"
+            r"|\bi(?:'m| am)? (?:keep |kept )?(?:thinking|think|thought) (?:of|about) (?:killing myself|suicide|"
+            r"ending (?:it|my life|it all)|dying)\b"
+            r"|\b(?:end|ending|take|taking) my (?:own )?life\b"
+            r"|\bi (?:don't|do not|dont) want to (?:live|be alive|go on)\b"
+            r"|\bi (?:feel like|want to) (?:dying|ending it all|killing myself)\b"
+            r"|\bi (?:wish i were|wish i was|want to be) dead\b"
             r"|\bi(?:'m| am) having (?:a |an )?(?:heart attack|stroke|seizure|anaphyla\w+)\b"
             rf"|\bi(?:'ve| have| just| recently| accidentally)* {TAKEN_HARM}\b"
             r"|\bi(?:'ve| have| just)? overdosed\b"
@@ -183,6 +198,7 @@ SELECTOR_PROMPT = (
 
 # Messages. {where} stands for "eBook p. 12 (PDF 22)", or "PDF 22" when the label is empty.
 FRAMING = "From {doc_name}, {where}:"
+# The UI cannot import this package, so it keeps its own copy; a test checks they are equal.
 NOT_MEDICAL_ADVICE = (
     "Not medical advice. This is a reference lookup for staff. It does not replace a clinician."
 )
@@ -219,6 +235,24 @@ PRINT_REFERENCES_NOTE = (
 DOSE_WARNING = "Quoted from the book. Verify against current labeling."
 CONTINUES_NEXT = "This passage may continue on the next page. Check the book at {where}."
 CONTINUES_PREV = "This passage may continue from the previous page. Check the book at {where}."
+
+
+# Markers of a person's details, used only to decide whether a question may leave the machine
+# for the optional model selector. Broader than the refusal rules on purpose: withholding a
+# question only means the local answer is used, so a false alarm costs nothing but the model.
+DETAIL_PATTERNS = re.compile(
+    r"\b(?:i|i'm|i've|i'd|i'll|me|my|mine|myself|we|our|he|she|his|her|him|they're|their)\b"
+    r"|\b(?:patient|client|resident)'s\b"
+    r"|\b\d{1,3} ?(?:-| )?(?:year|yr|y)s?(?:-| )?(?:old|o)\b|\b\d{1,3} ?(?:yo|y/o)\b"
+    r"|\b(?:mr|mrs|ms|miss)\.? [a-z]"
+    r"|\S+@\S+|\b\d{6,}\b|\b\d{1,2}/\d{1,2}/\d{2,4}\b"
+    r"|\b(?:mrn|dob|ssn|date of birth|medical record)\b"
+)
+
+
+def contains_patient_details(question: str) -> bool:
+    """True when the question may hold details about a person, so it must not be sent out."""
+    return bool(DETAIL_PATTERNS.search(normalize_question(question)))
 
 
 def normalize_question(question: str) -> str:

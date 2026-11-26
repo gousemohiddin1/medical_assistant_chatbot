@@ -86,10 +86,18 @@ def load_reranker(settings: Settings) -> OnnxScorer | None:
             file=sys.stderr,
         )
         return None
-    tokenizer = Tokenizer.from_file(str(tokenizer_path))
-    tokenizer.enable_truncation(max_length=MAX_TOKENS)
-    tokenizer.enable_padding()
-    session = onnxruntime.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
+    try:
+        tokenizer = Tokenizer.from_file(str(tokenizer_path))
+        tokenizer.enable_truncation(max_length=MAX_TOKENS)
+        tokenizer.enable_padding()
+        session = onnxruntime.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
+    except Exception:  # noqa: BLE001 - a broken model file must mean Step A, never a dead API
+        print(
+            "warning: the re-ranker could not be loaded (bad tokenizer or model file); "
+            "using cosine distance only",
+            file=sys.stderr,
+        )
+        return None
     return OnnxScorer(session, tokenizer)
 
 

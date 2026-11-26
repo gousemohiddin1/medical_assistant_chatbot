@@ -8,6 +8,7 @@ text is generated. Every response carries a request id and a trace, and one JSON
 import json
 import logging
 import sys
+import threading
 import uuid
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -31,6 +32,7 @@ from app.policy import (
     Verdict,
     build_framing,
     check_question,
+    contains_patient_details,
     message_for,
     where_text,
 )
@@ -81,7 +83,9 @@ class Trace(BaseModel):
     hits: list[TraceHit] = Field(default_factory=list)
     cutoff: float  # the cutoff of the gate that was used: a distance or a re-ranker score
     gate: str = "cosine"  # "rerank" when the re-ranker scored the hits, otherwise "cosine"
-    selector: str = "local"  # "llm" (the model chose), "llm_failed" (fell back) or "local"
+    # "llm" (the model chose), "llm_failed" (fell back), "withheld" (the question looked like it
+    # held a person's details, so it was not sent) or "local"
+    selector: str = "local"
     chosen_id: str | None = None  # the id the model returned ("none" included), when it chose
     llm_model: str | None = None
     selector_error: str | None = None  # a short reason code when the model call failed
@@ -244,7 +248,11 @@ def ask(
         else:
             best = within_cutoff(hits, settings.cutoff)
         if selector is not None and hits:
-            best = select_hit(selector, question, hits, trace, best)
+            if contains_patient_details(question):
+                # Nothing leaves the machine: the local answer stands and the trace says why.
+                trace.selector, trace.selector_error = "withheld", "patient_details"
+            else:
+                best = select_hit(selector, question, hits, trace, best)
         if best is None:
             response = AskResponse(
                 status=Status.NO_ANSWER, request_id=request_id, message=NO_ANSWER, trace=trace
@@ -295,16 +303,22 @@ def rule_response(verdict: Verdict, request_id: str, trace: Trace) -> AskRespons
     )
 
 
+_LOGGER_LOCK = (
+    threading.Lock()
+)  # /ask runs on worker threads: two first requests must not both add a handler
+
+
 def file_logger(path: Path) -> logging.Logger:
     """A standard-library logger that appends bare JSON lines to `path` (one per path)."""
     logger = logging.getLogger(f"clinic.ask.{path}")
-    if not logger.handlers:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        handler = logging.FileHandler(path, encoding="utf-8")
-        handler.setFormatter(logging.Formatter("%(message)s"))
-        logger.addHandler(handler)
-        logger.setLevel(logging.INFO)
-        logger.propagate = False
+    with _LOGGER_LOCK:
+        if not logger.handlers:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            handler = logging.FileHandler(path, encoding="utf-8")
+            handler.setFormatter(logging.Formatter("%(message)s"))
+            logger.addHandler(handler)
+            logger.setLevel(logging.INFO)
+            logger.propagate = False
     return logger
 
 

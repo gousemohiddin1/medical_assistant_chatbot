@@ -327,7 +327,7 @@ The question files hold page numbers and short key phrases, not book passages, s
 
 1. Rules, index check and cosine search as before (top 5). The re-ranker orders the five when it is available; otherwise cosine order is kept.
 2. `app/select.py` sends one request to OpenRouter: the question and the five chunks in that order. Each chunk is its id and its stored text (at most 800 characters). No page text, no raw cache, no metadata other than the id.
-3. The request forces one tool call, `choose_chunk`, whose single argument `chunk_id` is limited (an enum) to the five ids plus `none`; `temperature` is 0 and `max_tokens` is small (200). A reply that is not exactly one valid tool call is a failure.
+3. The request forces one tool call, `choose_chunk`, whose single argument `chunk_id` is limited (an enum) to the five ids plus `none`; `temperature` is 0 and `max_tokens` is small (200). A reply that is not exactly one valid tool call is a failure. Text beside a valid call is ignored.
 4. A chosen id gives an `answer` with that chunk (all warnings, notes and the continuation snippet work as before). `none` gives `no_answer`. **The model decides on its own: the re-ranker score and the cosine distance are recorded but do not gate in this mode.**
 5. Any failure (no key, network error, timeout, rate limit, HTTP error, a bad reply, a model that ignores the forced tool) **falls back to the Step A answer** (the re-ranker gate, or the cosine gate if the model is missing). The trace says `gate: "rerank"` or `"cosine"`, plus `selector: "llm_failed"` and a short reason code, so the UI can show that this answer came from retrieval only. No retry loop: one retry on a timeout or a 5xx status, none on a 4xx.
 

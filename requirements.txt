@@ -2,8 +2,7 @@
 # fastapi, uvicorn, streamlit, httpx, pypdf, chromadb, pytest, ruff, and (Task 11, local
 # re-ranker) onnxruntime, tokenizers, huggingface_hub, and (Task 12) python-dotenv. The
 # model selector uses httpx and OpenRouter; there is no vendor SDK. The rest are their
-# dependencies. python-dotenv comes in only as a dependency: the app does not load .env in
-# Milestone 1. anthropic is not listed until Milestone 2.
+# dependencies. python-dotenv (Task 12) loads .env for the app, the eval and the UI's API address.
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.5
 aiohttp-retry==2.9.1

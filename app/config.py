@@ -1,6 +1,7 @@
 """All settings in one place, and the helpers that depend on them.
 
-Settings are read from the shell environment only. A .env file is not loaded in Milestone 1.
+Settings are read from the environment; `load_settings()` first loads `.env` from the repository
+root (values already in the shell win).
 Values marked "spike" come from docs/designs/spike_decisions.md.
 """
 

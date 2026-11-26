@@ -331,3 +331,37 @@ def test_why_summary_names_the_model_and_the_fallback() -> None:
     lines = ui.why_summary(other("answer", trace=failed))
     assert any("model call failed (timeout)" in line and "retrieval only" in line for line in lines)
     assert not any("model" in line for line in ui.why_summary(other("answer")))
+
+
+def test_why_summary_explains_a_withheld_question() -> None:
+    trace = {**TRACE, "selector": "withheld", "selector_error": "patient_details"}
+    lines = ui.why_summary(other("answer", trace=trace))
+    assert any("not sent to the model" in line and "retrieval only" in line for line in lines)
+
+
+def test_the_api_address_comes_from_the_shell_then_the_env_file_then_the_default(
+    tmp_path, monkeypatch
+) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text("CLINIC_API_URL=http://127.0.0.1:9000\nOPENROUTER_API_KEY=sk-secret\n")
+    monkeypatch.delenv("CLINIC_API_URL", raising=False)
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    assert ui.api_url_setting(env_file) == "http://127.0.0.1:9000"
+    monkeypatch.setenv("CLINIC_API_URL", "http://127.0.0.1:9100")
+    assert ui.api_url_setting(env_file) == "http://127.0.0.1:9100"
+    monkeypatch.delenv("CLINIC_API_URL")
+    assert ui.api_url_setting(tmp_path / "missing.env") == ui.DEFAULT_API_URL
+
+
+def test_reading_the_env_file_never_puts_a_key_into_the_environment(tmp_path, monkeypatch) -> None:
+    import os
+
+    env_file = tmp_path / ".env"
+    env_file.write_text("OPENROUTER_API_KEY=sk-secret\n")
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    ui.api_url_setting(env_file)
+    assert "OPENROUTER_API_KEY" not in os.environ
+
+
+def test_the_start_hint_names_the_port_of_the_api_address() -> None:
+    assert f"--port {ui.urlparse(ui.API_URL).port or 8001}" in ui.START_API

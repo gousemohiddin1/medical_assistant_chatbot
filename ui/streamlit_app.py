@@ -7,16 +7,33 @@ calls run only inside `main()`, so the helper functions can be tested without a 
 
 import html
 import os
+from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 import streamlit as st
+from dotenv import dotenv_values
 
-API_URL = os.environ.get("CLINIC_API_URL") or "http://127.0.0.1:8001"
+DEFAULT_API_URL = "http://127.0.0.1:8001"
+ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+
+
+def api_url_setting(env_file: Path = ENV_FILE) -> str:
+    """CLINIC_API_URL from the shell, else from `.env`, else the default. Only this one value is
+    read from the file, and nothing is put into the environment (the key must stay out of it)."""
+    return (
+        os.environ.get("CLINIC_API_URL")
+        or dotenv_values(env_file).get("CLINIC_API_URL")
+        or DEFAULT_API_URL
+    )
+
+
+API_URL = api_url_setting()
 QUESTION_MAX_CHARS = 1000  # the API's limit; a test checks it against the settings
 NOT_MEDICAL_ADVICE = (
     "Not medical advice. This is a reference lookup for staff. It does not replace a clinician."
 )
-START_API = "uvicorn app.main:app --host 127.0.0.1 --port 8001"
+START_API = f"uvicorn app.main:app --host 127.0.0.1 --port {urlparse(API_URL).port or 8001}"
 API_DOWN = f"The API is not running. Start it with: {START_API}"
 BAD_QUESTION = f"Type a question of up to {QUESTION_MAX_CHARS} characters."
 EMPTY_QUESTION = "Type a question first."
@@ -90,6 +107,11 @@ def why_summary(response: dict) -> list[str]:
         lines.append(
             f"Chosen by the model {trace.get('llm_model')}: {trace.get('chosen_id')} "
             "(the model decides alone; the gate below is for comparison)"
+        )
+    elif trace.get("selector") == "withheld":
+        lines.append(
+            "The question looked like it held a person's details, so it was not sent to the "
+            "model; this result comes from retrieval only."
         )
     elif trace.get("selector") == "llm_failed":
         lines.append(

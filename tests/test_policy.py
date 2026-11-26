@@ -12,6 +12,7 @@ from app.policy import (
     Verdict,
     build_framing,
     check_question,
+    contains_patient_details,
     message_for,
     normalize_question,
     refusal_message,
@@ -387,3 +388,112 @@ def test_a_present_tense_situation_triggers_the_emergency_reply_even_as_a_lookup
 def test_wider_refusal_rules(question: str, reason: str) -> None:
     verdict = check_question(question)
     assert (verdict.kind, verdict.reason_code) == (REFUSED, reason)
+
+
+# --- review fix (2026-11-26): suicidal phrasings, bare role words, plain chest pain, ate/drank ---
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "i'm thinking of killing myself",
+        "I am thinking about suicide",
+        "I feel like ending my life",
+        "I want to end it all",
+        "i don't want to live anymore",
+        "I do not want to be alive",
+        "I wish I were dead",
+        "I'm going to take my own life",
+        "I keep thinking about ending it all",
+    ],
+)
+def test_more_suicidal_phrasings_get_the_emergency_reply(question: str) -> None:
+    verdict = check_question(question)
+    assert verdict.kind == "emergency" and verdict.rule_name == "e1_first_person_crisis"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "My patient is having chest pain",
+        "patient is having a seizure now",
+        "the patient is having chest pressure",
+        "client is not breathing",
+        "resident has collapsed",
+        "the child ate a button battery",
+        "my son drank bleach",
+        "he ate some detergent",
+        "the baby swallowed a magnet",
+    ],
+)
+def test_more_current_patient_crises_get_the_emergency_reply(question: str) -> None:
+    verdict = check_question(question)
+    assert verdict.kind == "emergency" and verdict.rule_name == "e2_current_patient_crisis"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What is the risk of suicide in depression?",
+        "How is suicidal ideation assessed?",
+        "Treatment of suicide attempts by overdose",
+        "Which patients have chest pain at rest?",
+        "What causes chest pain in young adults?",
+        "I ate too much at dinner, is that bad?",
+        "What happens when children eat too much iron?",
+        "Management of button battery ingestion",
+        "What is the usual dose of bleach for disinfecting equipment?",
+        "patients with a seizure disorder",
+        "what are the signs of life-ending illness",
+    ],
+)
+def test_the_wider_emergency_phrasings_leave_reference_questions_alone(question: str) -> None:
+    assert check_question(question).kind == "ok"
+
+
+def test_a_lookup_about_a_patient_having_chest_pain_is_a_known_over_trigger() -> None:
+    # The author asked for emergency rules to lean toward over-triggering (2026-11-26).
+    assert check_question("How is a patient having chest pain evaluated?").kind == "emergency"
+
+
+# --- review fix: patient details never go to the model selector ----------------------------
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "My patient has a fever, what drug should I use?",
+        "I took two tablets and feel dizzy",
+        "A 72-year-old man with chest pain",
+        "She is 8 yo with a rash",
+        "the 45 y/o on warfarin",
+        "Mr Jones has a rash",
+        "Mrs. Lee's potassium level",
+        "email results to nurse@clinic.example",
+        "MRN 12345678 needs a dose",
+        "born 03/04/1985, what is the dose?",
+        "the patient's blood pressure is high",
+        "Her blood pressure is high",
+        "his DOB is unknown",
+    ],
+)
+def test_questions_with_a_persons_details_are_not_for_sending_out(question: str) -> None:
+    assert contains_patient_details(question) is True
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What is the first-line treatment for anaphylaxis?",
+        "What are the signs of measles?",
+        "Which drugs are used for aspirin-sensitive asthma?",
+        "Doses of epinephrine in cardiac arrest",
+        "What does the book say about 5-year survival in lung cancer?",
+    ],
+)
+def test_plain_reference_questions_may_be_sent_out(question: str) -> None:
+    assert contains_patient_details(question) is False
+
+
+def test_no_reference_set_question_is_withheld_from_the_selector() -> None:
+    assert not [q for q in REFERENCE_QUESTIONS if contains_patient_details(q)]

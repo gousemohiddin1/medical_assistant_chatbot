@@ -105,7 +105,6 @@ def test_none_is_a_valid_choice() -> None:
         ({"choices": [{"message": "text"}]}, "bad_reply"),
         (tool_reply("9:9"), "bad_id"),
         (tool_reply(5), "bad_id"),
-        (tool_reply(content="I think it is 10:0"), "extra_text"),
         (tool_reply(tool_calls=[]), "no_tool_call"),
         (tool_reply(tool_calls=None), "no_tool_call"),
         (tool_reply(tool_calls=[{"function": {}}, {"function": {}}]), "many_tool_calls"),
@@ -318,3 +317,21 @@ def test_make_selector_takes_the_tool_choice_from_the_argument_or_the_settings(s
     assert (
         make_selector(dataclasses.replace(settings, llm_tool_choice="auto")).tool_choice == "auto"
     )
+
+
+def test_text_beside_a_valid_tool_call_is_ignored() -> None:
+    for content in ("I think it is the first one.", [{"type": "text", "text": "hmm"}], ""):
+        body = tool_reply("10:1", content=content)
+        assert parse_reply(body, ["10:0", "10:1"], "m").chunk_id == "10:1"
+
+
+def test_text_never_replaces_the_tool_call() -> None:
+    with pytest.raises(SelectorError) as error:
+        parse_reply(tool_reply(tool_calls=[], content="The answer is 10:0"), ["10:0"], "m")
+    assert error.value.reason == "no_tool_call"
+
+
+def test_the_tool_choices_come_from_the_settings_module() -> None:
+    from app import config
+
+    assert select_module.TOOL_CHOICES is config.TOOL_CHOICES
