@@ -52,9 +52,7 @@ def candidates(chunks: dict[str, dict]) -> list[dict]:
                 }
             )
         if DOSE.search(chunks[last]["text"]) and by.get(page + 1):
-            found.append(
-                {"dose": last, "side": "last", "before": last, "after": by[page + 1][0]}
-            )
+            found.append({"dose": last, "side": "last", "before": last, "after": by[page + 1][0]})
     return found
 
 
@@ -75,9 +73,7 @@ def sheet() -> None:
         eid = f"E{n:03d}"
         ids[eid] = {
             **item,
-            "flag": draft_flag(
-                item["dose"], item["side"], chunks[item["dose"]]["text"]
-            ),
+            "flag": draft_flag(item["dose"], item["side"], chunks[item["dose"]]["text"]),
         }
         before, after = chunks[item["before"]], chunks[item["after"]]
         mark_b = " [DOSE]" if item["dose"] == item["before"] else ""

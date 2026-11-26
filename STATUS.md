@@ -15,28 +15,24 @@
 - **Phase 1, step 1 (Environment): done.** Python 3.13.7 in `.venv/`; pypdf 7.1.1, chromadb 1.5.9, onnxruntime 1.32.0, fastapi, uvicorn, streamlit, httpx, pytest and ruff installed and importing. `.gitignore` and `spike/env_check.py` created. CLAUDE.md and the design now say Python 3.13.
 
 ## In progress
-- **Phase 1, step 4 closed by the author (2026-11-25): the eye check stopped; fallback chosen = sentence-based chunking, no paragraph rule.** B3 scored 9 wrong of 108 (8.3%) on 12 pages, under the 10% limit, but the author judged the errors structural (a label such as "Pregnant women:" is followed by text that continues its paragraph). Pages 1250 and 2226 were not checked. Details in `spike_decisions.md` section 4. The author approved sentence-based chunking (2026-11-25) and the design is updated.
-  - Findings for step 5 are listed in `spike_decisions.md` section 4: placeholders can sit mid-sentence (lift out, rejoin) or between paragraphs; link text can extract as an empty line; the hyphen join deletes real hyphens.
-  - Micro-unit check (`spike/units_check.py`): the book writes micro as U+03BC (Greek mu), 652 times, and pypdf puts it on its own line ("30 |μ|g/day"). It is never the U+00B5 micro sign, and "mcg" appears 0 times. All 652 μ sit on a line of their own between the number and the unit letters (638 of them followed by a unit letter on the next line), so the dose pattern and cleanup must handle "30 \nμ\ng/day" as "30 μg/day".
-- Phase 1, the spike: steps 5 to 11 remain after this.
+- **Phase 2, Task 1 (repo setup and CLAUDE.md): done and committed.** `app/config.py` (Settings, `load_settings`, `cache_path`, `page_indexes`, `pdf_sha256`, `settings_hash`, `collection_name`), `tests/conftest.py`, `tests/test_config.py` (30 tests pass), `requirements.txt` (pinned from the spike environment), `pyproject.toml` (ruff line length 100, pytest with a `realpdf` marker), `README.md`, `.env.example`, and the CLAUDE.md edits (51 lines; approved libs, commands, citation rule). `ruff format` at line length 100 reformatted the spike scripts (formatting only).
+  - The provisional `cutoff` is 0.6 (Task 11 calibrates it). `cleanup_version` is "1".
 
 ## Next
-1. Phase 1 step 8 in progress: placeholder check done (pass, `spike/detectors.py`); dose check done (pass: 0 of 36 missed, 5 of 33 flagged); page-edge check FAILED the 2% limit (18.3% of dose chunks cut at an edge, 5.0% dose-cut); the author chose policy option 2 (cue plus a neighbouring-page snippet for flagged dose chunks); design updated. Step 8 committed. Step 9 measured and committed (`spike_decisions.md` section 9): 17,448 chunks, about 5 min to index, about 124 MB. Step 10 approved by the author (2026-11-26) and committed: excluded PDF pages 1-62 and 3674-4114 (17,636 chunks); slice = 5 ranges, 188 pages (PDF 1241-1280, 1801-1840, 2041-2080, 2401-2440, 3646-3673). **Phase 1 complete: Gate: pass (author, 2026-11-26).** Phase 2 starts at task 1 (`app/config.py`); the author asked for an explanation of each task before it starts. Carry into Phase 2: the eval should include page-edge dose questions; the proposed CLAUDE.md rule about printed page numbers is still unapproved.  Step 7 passed 2026-11-25.
-2. Then steps 5 to 11, one at a time.
-3. The author sets "Gate: pass" or "Gate: fail" in `spike_decisions.md`. Phase 2 starts only on "pass".
+1. Phase 2 Task 2: extraction (`app/extract.py`, `tests/test_extract.py`, `tests/test_realpdf.py`). The author wants an explanation before each task starts.
+2. Then Tasks 3 to 12 in the design's order (index, search, policy, ask, question file, eval, API and UI, full-book run).
 
 ## Blockers / decisions
-- Python: `python3.12` is not installed. The author chose 3.13 (fall back to `uv python install 3.12` only if chromadb or onnxruntime failed on 3.13; they installed fine).
-- Spike scripts live in `spike/` and may share `spike/common.py` (not created yet). They are exempt from the "test for every new function" rule.
-- Phase 1 is complete on either gate decision; Phase 2 starts only on "pass". Other Round 2 readiness findings were accepted as trade-offs.
-- Note: no `pyproject.toml` yet (Phase 2, task 1), so ruff runs with defaults and `pytest` finds no tests (exit code 5) during the spike.
-- **Decided by the author (2026-11-22):** placeholder + dose = quote with both notes, not the stricter path; rule B is the paragraph rule and a heading attached to its paragraph is not a wrong merge; generic watermark wording in code is fine, but the email and code never appear in code, tests, fixtures or commits.
-- **Design question for later (not for the eye check):** should the back-of-book subject index and the drug-name list (e.g. printed pages 3673 and 3859 and the pages near them) be indexed at all? They hold names and page numbers but no answers, and they match many queries. A reviewer suggested excluding or down-weighting them.
-- Open for step 5: cleanup rule list (hyphen join that keeps real hyphens, Unicode form, watermark, footer, placeholder join).
-- Git: repository initialised on branch `main` with a local identity (Gouse Mohiddin Sheik) for this repo only; no global git identity is set. Step 2's files are not committed yet.
-- `httpx2` 2.16.2 (and `httpcore2`) are installed as dependencies: chromadb, tokenizers, huggingface_hub, httpx2, httpcore2. The author asked about this on 2026-11-22.
+- **Phase 1 complete, Gate: pass (author, 2026-11-26).** Evidence and carried-over notes: `docs/designs/spike_decisions.md` section 11. The eval should include page-edge dose questions.
+- Chunking is sentence-based with no paragraph rule; the page-edge policy is the "may continue" cue plus a neighbouring-page snippet for flagged dose chunks. Excluded PDF pages: 1-62 and 3674-4114. Slice: PDF 1241-1280, 1801-1840, 2041-2080, 2401-2440, 3646-3673.
+- Provisional settings: `cutoff` 0.6 (Task 11 calibrates), `cleanup_version` "1".
+- Python 3.13 (3.12 is not installed; the author chose 3.13).
+- `httpx2` and `httpcore2` are installed as dependencies of chromadb and related packages.
+- Spike scripts live in `spike/` and are exempt from the "test for every new function" rule. `ruff format` at line length 100 reformatted them (formatting only).
+- Git: branch `main`, local identity for this repo only. Task 1 is committed.
 
 ## Log
+- 2026-11-26: Phase 2 Task 1 done: config, tests, requirements, pyproject, README, .env.example, CLAUDE.md edits.
 - 2026-11-26: Phase 1 complete. Author set Gate: pass.
 - 2026-11-26: Phase 1 step 10 approved and committed (78a3bca); step 11 audit done, evidence table written; awaiting the gate decision.
 - 2026-11-26: Phase 1 step 9 committed (3ba312f); step 10 proposed: excluded ranges 1-62 and 3678-4114 (17,645 chunks, 1 over the token limit) and a 5-range, 188-page slice.

@@ -1,0 +1,146 @@
+"""All settings in one place, and the helpers that depend on them.
+
+Settings are read from the shell environment only. A .env file is not loaded in Milestone 1.
+Values marked "spike" come from docs/designs/spike_decisions.md.
+"""
+
+import hashlib
+import json
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = REPO_ROOT / "data"
+SCOPES = ("slice", "full")
+HASH_LENGTH = 8
+HASH_READ_BYTES = 1024 * 1024
+
+PageRange = tuple[int, int]
+
+# Spike step 10: 5 ranges, 188 pages, inclusive 1-based PDF pages.
+SLICE_RANGES: tuple[PageRange, ...] = (
+    (1241, 1280),
+    (1801, 1840),
+    (2041, 2080),
+    (2401, 2440),
+    (3646, 3673),
+)
+# Spike step 10: the front matter with the table of contents, and Appendices I to III with
+# the back-of-book index.
+EXCLUDED_RANGES: tuple[PageRange, ...] = ((1, 62), (3674, 4114))
+# Spike step 6: the sentence splitter does not cut after these.
+ABBREVIATIONS: tuple[str, ...] = (
+    "e.g.",
+    "i.e.",
+    "vs.",
+    "approx.",
+    "etc.",
+    "Fig.",
+    "No.",
+    "Dr.",
+    "St.",
+    "Jr.",
+    "Sr.",
+    "cf.",
+    "ca.",
+    "spp.",
+    "Inc.",
+)
+
+
+@dataclass(frozen=True)
+class Settings:
+    pdf_path: Path = DATA_DIR / "medical_diagnosis_manual.pdf"
+    doc_name: str = "The Merck Manual of Diagnosis & Therapy, 19th Edition"
+    chroma_dir: Path = DATA_DIR / "chroma"
+    cache_dir: Path = DATA_DIR / "cache"
+    log_path: Path = DATA_DIR / "logs" / "ask.jsonl"
+    scope: str = "slice"
+    slice_ranges: tuple[PageRange, ...] = SLICE_RANGES
+    excluded_ranges: tuple[PageRange, ...] = EXCLUDED_RANGES
+    chunk_min_chars: int = 500  # spike step 6
+    chunk_max_chars: int = 800  # spike step 6
+    abbreviations: tuple[str, ...] = ABBREVIATIONS
+    top_k: int = 5
+    # Provisional: spike step 7 saw an unrelated question at 0.85 and true matches at 0.25
+    # to 0.48, with a near miss at 0.45. Task 11 calibrates it with the author's questions.
+    cutoff: float = 0.6
+    cleanup_version: str = "1"  # raise it when the cleanup rules change
+    embedder_name: str = "all-MiniLM-L6-v2"  # spike step 6
+    chroma_batch_size: int = 500  # spike step 7: Chroma's limit is 5,461
+    question_max_chars: int = 1000
+    api_url: str = "http://127.0.0.1:8000"
+    debug: bool = False
+
+
+def load_settings(env: Mapping[str, str] | None = None) -> Settings:
+    """Settings with CLINIC_SCOPE, CLINIC_DEBUG and CLINIC_API_URL read from the environment."""
+    env = os.environ if env is None else env
+    scope = env.get("CLINIC_SCOPE", "slice")
+    if scope not in SCOPES:
+        raise ValueError(f"CLINIC_SCOPE must be 'slice' or 'full', not {scope!r}")
+    return Settings(
+        scope=scope,
+        debug=env.get("CLINIC_DEBUG") == "1",
+        api_url=env.get("CLINIC_API_URL") or Settings.api_url,
+    )
+
+
+def cache_path(settings: Settings) -> Path:
+    """The raw-page cache for the active scope: one file per scope."""
+    return settings.cache_dir / f"pages_{settings.scope}.jsonl"
+
+
+def _indexes(ranges: tuple[PageRange, ...], page_count: int) -> set[int]:
+    """0-based indexes for inclusive 1-based page ranges, cut off at the end of the book."""
+    found: set[int] = set()
+    for first, last in ranges:
+        if first < 1 or last < first:
+            raise ValueError(f"bad page range {(first, last)}: use 1 <= first <= last")
+        found.update(range(first - 1, min(last, page_count)))
+    return found
+
+
+def page_indexes(settings: Settings, page_count: int) -> list[int]:
+    """The 0-based page indexes to index: the scope's pages minus the excluded ranges."""
+    if settings.scope == "full":
+        wanted = set(range(page_count))
+    else:
+        wanted = _indexes(settings.slice_ranges, page_count)
+    return sorted(wanted - _indexes(settings.excluded_ranges, page_count))
+
+
+def pdf_sha256(path: Path) -> str:
+    """The SHA-256 of the file as 64 hex characters."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        while block := handle.read(HASH_READ_BYTES):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def settings_hash(settings: Settings, pdf_hash: str) -> str:
+    """First 8 hex characters of a SHA-256 over the settings that decide what is stored.
+
+    The slice ranges count only in slice scope, so changing them leaves the full-book name alone.
+    """
+    parts: dict[str, object] = {
+        "pdf_hash": pdf_hash,
+        "chunk_min_chars": settings.chunk_min_chars,
+        "chunk_max_chars": settings.chunk_max_chars,
+        "cleanup_version": settings.cleanup_version,
+        "abbreviations": list(settings.abbreviations),
+        "embedder_name": settings.embedder_name,
+        "excluded_ranges": [list(r) for r in settings.excluded_ranges],
+    }
+    if settings.scope == "slice":
+        parts["slice_ranges"] = [list(r) for r in settings.slice_ranges]
+    text = json.dumps(parts, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:HASH_LENGTH]
+
+
+def collection_name(settings: Settings, pdf_hash: str) -> str:
+    """The Chroma collection name: merck19_<scope>_<settings hash>."""
+    return f"merck19_{settings.scope}_{settings_hash(settings, pdf_hash)}"

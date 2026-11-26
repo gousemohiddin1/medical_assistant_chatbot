@@ -113,9 +113,7 @@ def scan_book(reader: pypdf.PdfReader) -> list[dict]:
     return stats
 
 
-def pick_inspection_pages(
-    reader: pypdf.PdfReader, stats: list[dict]
-) -> dict[str, list[int]]:
+def pick_inspection_pages(reader: pypdf.PdfReader, stats: list[dict]) -> dict[str, list[int]]:
     count = len(reader.pages)
     random_pages = draw_random_sample(count)[:RANDOM_INSPECTION_PAGES]
     ranked = sorted(
@@ -144,9 +142,7 @@ def pick_inspection_pages(
     return groups
 
 
-def write_inspection_text(
-    reader: pypdf.PdfReader, groups: dict[str, list[int]]
-) -> None:
+def write_inspection_text(reader: pypdf.PdfReader, groups: dict[str, list[int]]) -> None:
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     written: set[int] = set()
     for pages in groups.values():
@@ -184,10 +180,7 @@ def main() -> int:
         stats_path.write_text(json.dumps(stats))
     groups = pick_inspection_pages(reader, stats)
     write_inspection_text(reader, groups)
-    print(
-        f"step 3 pass criterion (no empty pages in the sample): "
-        f"{'PASS' if ok else 'FAIL'}"
-    )
+    print(f"step 3 pass criterion (no empty pages in the sample): {'PASS' if ok else 'FAIL'}")
     return 0 if ok else 1
 
 

@@ -67,9 +67,7 @@ def facts(client: chromadb.ClientAPI) -> None:
     print(f"chromadb version: {chromadb.__version__}")
     print(f"max batch size: {client.get_max_batch_size()}")
     print(f"anonymized_telemetry setting: {client.get_settings().anonymized_telemetry}")
-    default = client.create_collection(
-        "default_space", embedding_function=FakeEmbedder()
-    )
+    default = client.create_collection("default_space", embedding_function=FakeEmbedder())
     print(f"default distance setting: {default.configuration}")
     cosine = client.create_collection(
         "cosine_space",
@@ -98,18 +96,12 @@ def cosine_and_upsert(client: chromadb.ClientAPI) -> None:
 
 def batch_limit(client: chromadb.ClientAPI) -> None:
     limit = client.get_max_batch_size()
-    coll = client.get_or_create_collection(
-        "batch_test", embedding_function=FakeEmbedder()
-    )
+    coll = client.get_or_create_collection("batch_test", embedding_function=FakeEmbedder())
     try:
-        coll.upsert(
-            ids=[f"x{i}" for i in range(limit + 1)], documents=["north"] * (limit + 1)
-        )
+        coll.upsert(ids=[f"x{i}" for i in range(limit + 1)], documents=["north"] * (limit + 1))
         print(f"a batch of {limit + 1} was accepted")
     except Exception as err:  # noqa: BLE001 - measurement: print whatever Chroma says
-        print(
-            f"a batch of {limit + 1} was rejected: {type(err).__name__}: {str(err)[:100]}"
-        )
+        print(f"a batch of {limit + 1} was rejected: {type(err).__name__}: {str(err)[:100]}")
     coll.upsert(ids=[f"y{i}" for i in range(limit)], documents=["north"] * limit)
     print(f"a batch of exactly {limit} was accepted; count {coll.count()}")
 
@@ -120,9 +112,7 @@ def sample_chunks() -> list[dict]:
     words, compounds = build_word_lists(all_lines)
     labels = json.loads(LABELS_PATH.read_text())
     wanted = sorted(
-        set(sample_indexes(len(pages)))
-        | set(labels["dose_pages"])
-        | set(labels["table_pages"])
+        set(sample_indexes(len(pages))) | set(labels["dose_pages"]) | set(labels["table_pages"])
     )
     chunks = []
     for i in wanted:
@@ -149,9 +139,7 @@ def real_queries(client: chromadb.ClientAPI) -> None:
         documents=[c["text"] for c in chunks],
         metadatas=[{"label": c["label"]} for c in chunks],
     )
-    print(
-        f"\nreal embedder, {coll.count()} chunks from the sample, dose and table pages"
-    )
+    print(f"\nreal embedder, {coll.count()} chunks from the sample, dose and table pages")
     for query in QUERIES:
         res = coll.query(query_texts=[query], n_results=3)
         print(f"\nQ: {query}")

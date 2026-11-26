@@ -28,9 +28,7 @@ PLACEHOLDER = re.compile(r"\[ ?Table (\d+-\d+)\. ?([^\]]*)\]")
 FIGURE = re.compile(r"\[ ?Fig\. (\d+-\d+)\.")
 CAPTION = re.compile(r"Table \d+-\d+\.")
 REFERENCE = re.compile(r"\b[Pp]p?\. ?(\d{1,4})\b")
-NAMED_REFERENCE = re.compile(
-    r"[Ss]ee(?: also)? ([A-Z][A-Za-z' -]{5,40}?) on p\. ?(\d{1,4})\b"
-)
+NAMED_REFERENCE = re.compile(r"[Ss]ee(?: also)? ([A-Z][A-Za-z' -]{5,40}?) on p\. ?(\d{1,4})\b")
 INDEX_REGION_START = 3690
 SKIPPED_DIRS = {".git", ".venv", "data", "__pycache__", ".ruff_cache", ".pytest_cache"}
 
@@ -103,17 +101,14 @@ def watermark(pages: list[dict]) -> None:
         or WATERMARK_NOTICE in text
         or any(v in text for v in values)
     )
-    print(
-        f"pages that still show any watermark text or value after strip_watermark: {leftovers}"
-    )
+    print(f"pages that still show any watermark text or value after strip_watermark: {leftovers}")
     removed = [len(p["text"]) - len(s) for p, s in zip(pages, stripped, strict=True)]
     print(f"characters removed per page: min {min(removed)}, max {max(removed)}")
     # Where the watermark must never appear: tracked files, history, other outputs.
     files = [
         path
         for path in REPO_ROOT.rglob("*")
-        if path.is_file()
-        and not (set(path.relative_to(REPO_ROOT).parts) & SKIPPED_DIRS)
+        if path.is_file() and not (set(path.relative_to(REPO_ROOT).parts) & SKIPPED_DIRS)
     ]
     hits = [
         str(path.relative_to(REPO_ROOT))
@@ -123,14 +118,8 @@ def watermark(pages: list[dict]) -> None:
     print(
         f"files in the working tree (outside data/ and .venv/) containing the email or code: {len(hits)} {hits}"
     )
-    outputs = [
-        p
-        for p in CACHE_DIR.glob("step*.txt")
-        if any(v in p.read_text() for v in values)
-    ]
-    print(
-        f"spike output logs (data/cache/spike/step*.txt) containing them: {len(outputs)}"
-    )
+    outputs = [p for p in CACHE_DIR.glob("step*.txt") if any(v in p.read_text() for v in values)]
+    print(f"spike output logs (data/cache/spike/step*.txt) containing them: {len(outputs)}")
     revs = subprocess.run(
         ["git", "rev-list", "--all"],
         cwd=REPO_ROOT,
@@ -146,9 +135,7 @@ def watermark(pages: list[dict]) -> None:
         check=False,
     )
     matches = [line for line in grep.stdout.splitlines() if line]
-    print(
-        f"git history: {len(revs)} commits searched, files containing them: {len(matches)}"
-    )
+    print(f"git history: {len(revs)} commits searched, files containing them: {len(matches)}")
 
 
 def running_footer(pages: list[dict]) -> None:
@@ -175,11 +162,7 @@ def references(pages: list[dict]) -> None:
     print(
         f"'p. N' / 'pp. N' references: {total} on {on_pages} pages ({on_pages / len(pages):.0%} of pages)"
     )
-    tops = {
-        int(p["label"]): squash(p["text"][:220]).lower()
-        for p in pages
-        if p["label"].isdigit()
-    }
+    tops = {int(p["label"]): squash(p["text"][:220]).lower() for p in pages if p["label"].isdigit()}
     named = [
         (m.group(1).strip().lower(), int(m.group(2)))
         for t in squashed.values()
@@ -208,9 +191,7 @@ def references(pages: list[dict]) -> None:
                 else "2500+"
             )
             by_zone.setdefault(zone, []).append(found[0])
-    print(
-        "offset (label minus printed N) to the first page whose top mentions the topic:"
-    )
+    print("offset (label minus printed N) to the first page whose top mentions the topic:")
     for zone in ("N<500", "500-1499", "1500-2499", "2500+"):
         ds = by_zone.get(zone, [])
         if ds:

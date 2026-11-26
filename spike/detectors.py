@@ -33,7 +33,9 @@ DOSE_UNIT = (
     rf"(?:mg{PER}|g{PER}|μg{PER}|mcg{PER}|mL{PER}|L|units?|U|IU|mEq|mmol|"
     r"drops?|tablets?|tabs?|capsules?|puffs?|sprays?|patch(?:es)?)"
 )
-PRODUCT_WORD = r"(?:patch(?:es)?|creams?|ointments?|gels?|solutions?|drops|lotions?|infusions?|sprays?)"
+PRODUCT_WORD = (
+    r"(?:patch(?:es)?|creams?|ointments?|gels?|solutions?|drops|lotions?|infusions?|sprays?)"
+)
 DOSE = re.compile(
     rf"(?<![\w.]){NUMBER}\s?{DOSE_UNIT}(?![A-Za-z/])"
     rf"|(?<![\w.]){NUMBER} ?% (?:\w+ ){{0,2}}{PRODUCT_WORD}\b"
@@ -108,10 +110,7 @@ def main() -> int:
     pages = load_pages()
     all_lines = [page_lines(p) for p in pages]
     words, compounds = build_word_lists(all_lines)
-    cleaned = [
-        join_lines(lines, words, compounds, collections.Counter())
-        for lines in all_lines
-    ]
+    cleaned = [join_lines(lines, words, compounds, collections.Counter()) for lines in all_lines]
 
     print("=== placeholder pattern, whole book (cleaned text)")
     tables = figures = pages_with = 0
@@ -140,9 +139,7 @@ def main() -> int:
     split = sum(
         1
         for p in pages
-        for m in re.finditer(
-            r"\[\s*(?:Table|Fig\.)[^\]]*\]", strip_watermark(p["text"])
-        )
+        for m in re.finditer(r"\[\s*(?:Table|Fig\.)[^\]]*\]", strip_watermark(p["text"]))
         if "\n" in m.group(0)
     )
     print(f"  placeholders with a line break inside: {split}")

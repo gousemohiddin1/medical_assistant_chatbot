@@ -56,9 +56,7 @@ def all_chunks() -> dict[str, dict]:
 def pick(chunks: dict[str, dict], dose_pages: list[int]) -> list[tuple[str, str]]:
     first = [k for k, c in chunks.items() if c["page"] in dose_pages]
     pool = [
-        k
-        for k, c in chunks.items()
-        if c["page"] not in dose_pages and BROAD_UNIT.search(c["text"])
+        k for k, c in chunks.items() if c["page"] not in dose_pages and BROAD_UNIT.search(c["text"])
     ]
     second = random.Random(SEED).sample(pool, RANDOM_CHUNKS)
     return [("dose pages", k) for k in first] + [("random", k) for k in second]
@@ -88,9 +86,7 @@ def more(near_count: int, random_count: int) -> None:
     labels = json.loads(LABELS_PATH.read_text())
     ids = json.loads(IDS_PATH.read_text())
     used = set(ids.values())
-    near = {p + d for p in labels["dose_pages"] for d in (-2, -1, 1, 2)} - set(
-        labels["dose_pages"]
-    )
+    near = {p + d for p in labels["dose_pages"] for d in (-2, -1, 1, 2)} - set(labels["dose_pages"])
     rng = random.Random(SEED + 1 + len(ids))
     near_pool = [
         k

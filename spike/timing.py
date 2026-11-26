@@ -32,10 +32,7 @@ def main() -> int:
     start = time.perf_counter()
     all_lines = [page_lines(p) for p in pages]
     words, compounds = build_word_lists(all_lines)
-    cleaned = [
-        join_lines(lines, words, compounds, collections.Counter())
-        for lines in all_lines
-    ]
+    cleaned = [join_lines(lines, words, compounds, collections.Counter()) for lines in all_lines]
     t_clean = time.perf_counter() - start
     body = [
         i
@@ -58,9 +55,7 @@ def main() -> int:
     texts = [c["text"] for i in sample for c in chunks_by_page[i]]
     ids = [f"{i}:{n}" for i in sample for n in range(len(chunks_by_page[i]))]
     sample_chars = sum(len(t) for t in texts)
-    print(
-        f"\nsample: {len(sample)} pages, {len(texts)} chunks, {sample_chars} characters"
-    )
+    print(f"\nsample: {len(sample)} pages, {len(texts)} chunks, {sample_chars} characters")
 
     embedder = DefaultEmbeddingFunction()
     start = time.perf_counter()
@@ -94,23 +89,17 @@ def main() -> int:
         f"{size / len(texts) / 1000:.1f} kB per chunk ({size / sample_chars:.1f} bytes per character)"
     )
 
-    print(
-        "\n=== extrapolation to the whole book (body pages, index and contents left out)"
-    )
+    print("\n=== extrapolation to the whole book (body pages, index and contents left out)")
     embed_total = per_chunk * n_chunks
     size_total = size / len(texts) * n_chunks
     print(
         f"chunks: {n_chunks} (sample gives {len(texts) / len(sample) * len(body):.0f} from chunks per page)"
     )
-    print(
-        f"embedding: {n_chunks} x {per_chunk * 1000:.1f} ms = {embed_total / 60:.1f} min"
-    )
+    print(f"embedding: {n_chunks} x {per_chunk * 1000:.1f} ms = {embed_total / 60:.1f} min")
     print(
         f"extraction (step 3): 165 s = 2.8 min; cleanup {t_clean:.0f} s; chunking {t_chunk:.0f} s"
     )
-    print(
-        f"whole index time: about {(embed_total + 165 + t_clean + t_chunk) / 60:.1f} min"
-    )
+    print(f"whole index time: about {(embed_total + 165 + t_clean + t_chunk) / 60:.1f} min")
     print(
         f"Chroma folder: {size / len(texts) / 1000:.1f} kB x {n_chunks} = {size_total / 1e6:.0f} MB"
     )

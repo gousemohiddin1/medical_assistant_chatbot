@@ -17,9 +17,7 @@ from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 
-PDF_PATH = (
-    Path(__file__).resolve().parent.parent / "data" / "medical_diagnosis_manual.pdf"
-)
+PDF_PATH = Path(__file__).resolve().parent.parent / "data" / "medical_diagnosis_manual.pdf"
 EXPECTED_PAGE_COUNT = 4114
 ANCHORS = {0: "i", 10: "1", 20: "11"}
 EXPECTED_LAST_LABEL = "4104"
@@ -76,9 +74,7 @@ def check_real_pdf() -> bool:
 
     kinds = Counter(classify(label) for label in labels)
     print(f"label kinds: {dict(kinds)}")
-    others = [
-        (i, label) for i, label in enumerate(labels) if classify(label) == "other"
-    ]
+    others = [(i, label) for i, label in enumerate(labels) if classify(label) == "other"]
     print(f"labels that are neither roman nor decimal (first 10): {others[:10]}")
 
     counts = Counter(labels)

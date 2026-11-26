@@ -35,9 +35,7 @@ def main() -> int:
             pages_with[form].add(page["index"])
             if len(examples[form]) < EXAMPLES:
                 a, b = max(0, m.start() - CONTEXT), m.end() + CONTEXT
-                examples[form].append(
-                    f"p.{page['label']}: ...{text[a:b].replace(chr(10), '|')}..."
-                )
+                examples[form].append(f"p.{page['label']}: ...{text[a:b].replace(chr(10), '|')}...")
     print("micro characters in the whole book:", dict(codes) or "none")
     print("\nunit spellings (micro/u/mc + g):")
     for form, n in forms.most_common():

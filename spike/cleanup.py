@@ -134,15 +134,10 @@ def main() -> int:
         print(f"  {verdict:8} {n:6d} ({n / total:.1%})")
         for ex in examples[verdict]:
             print("      ", ex)
-    print(
-        f"  units: micro lines joined to the unit letters: {tally['micro line joined']}"
-    )
+    print(f"  units: micro lines joined to the unit letters: {tally['micro line joined']}")
 
     # 2. unit and superscript forms after cleanup
-    cleaned = [
-        join_lines(lines, words, compounds, collections.Counter())
-        for lines in all_lines
-    ]
+    cleaned = [join_lines(lines, words, compounds, collections.Counter()) for lines in all_lines]
     micro_ok = sum(len(re.findall(r"\d ?μg\b", t)) for t in cleaned)
     micro_split = sum(len(re.findall(r"μ g\b", t)) for t in cleaned)
     sup = sum(len(re.findall(r"mg/m 2", t)) for t in cleaned)
@@ -198,12 +193,9 @@ def main() -> int:
     nfc_pages = sum(
         1
         for p in pages
-        if unicodedata.normalize("NFC", strip_watermark(p["text"]))
-        != strip_watermark(p["text"])
+        if unicodedata.normalize("NFC", strip_watermark(p["text"])) != strip_watermark(p["text"])
     )
-    print(
-        f"\n=== Unicode: NFC changes {nfc_pages} pages; NFKC changes {pages_changed} pages"
-    )
+    print(f"\n=== Unicode: NFC changes {nfc_pages} pages; NFKC changes {pages_changed} pages")
     for ch, n in changed.most_common(8):
         print(
             f"  U+{ord(ch):04X} {unicodedata.name(ch, '?')}: {n} uses, NFKC gives {unicodedata.normalize('NFKC', ch)!r}"

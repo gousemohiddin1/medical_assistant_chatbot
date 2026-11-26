@@ -9,15 +9,16 @@ decisions: concepts_brief.md.
 
 ## Stack
 - Python 3.13, FastAPI backend, Streamlit UI, Chroma vector store
-- Milestone 1 is retrieval-only (Step A). Milestone 2 adds the
-  Anthropic call (chunk-id selection). Compare it against Step A.
-- Approved libs: pypdf, chromadb, pytest, ruff, httpx
+- Milestone 1 is retrieval-only (Step A); Milestone 2 adds the Anthropic
+  call (chunk-id selection), compared against Step A
+- Approved libs: fastapi, uvicorn, streamlit, httpx, pypdf, chromadb, pytest, ruff
 
 ## Commands
-- Run API: uvicorn app.main:app --reload
-- Run UI: streamlit run ui/app.py
-- Test: pytest
+- Run API: uvicorn app.main:app --host 127.0.0.1 --port 8000
+- Run UI: streamlit run ui/streamlit_app.py
+- Test: pytest (pytest -m realpdf opens the real PDF)
 - Lint: ruff check . --fix && ruff format .
+- Index / eval: python -m app.index; python -m app.eval [--calibrate]
 
 ## Structure
 - app/ backend, ui/ frontend, tests/, data/ Merck PDF (gitignored)
@@ -25,6 +26,7 @@ decisions: concepts_brief.md.
 ## Rules
 - API keys from .env only, never hardcode
 - Every answer cites document + page; say "I don't know" if not found
+- Cite as "eBook p. N (PDF M)", never the in-text "p. N" references
 - Answer only from the indexed book, never from model memory
 - No diagnosis or patient-specific advice; dosing only as quoted,
   with its citation
@@ -46,5 +48,4 @@ decisions: concepts_brief.md.
 
 ## Maintaining this file
 - Keep under ~50 lines; details belong in the design doc
-- If I correct you on the same thing twice, propose a new rule
-- If the stack, commands or structure change, update this file
+- Same correction twice: propose a new rule; stack, commands or structure change: update this

@@ -32,12 +32,8 @@ PLACEHOLDER_SPAN = re.compile(r"\[\s*((?:Table|Fig\.) \d+-\d+\.[^\]]*?)\]")
 # generic wording is written here. The email address and the code are never
 # written in code, logs, eval files or commits.
 WATERMARK_CODE = re.compile(r"^[A-Z]{8}\d[A-Z]$")
-WATERMARK_PERSONAL = re.compile(
-    r"^This file is meant for personal use by (\S+@\S+) only\.$"
-)
-WATERMARK_NOTICE = (
-    "Sharing or publishing the contents in part or full is liable for legal action."
-)
+WATERMARK_PERSONAL = re.compile(r"^This file is meant for personal use by (\S+@\S+) only\.$")
+WATERMARK_NOTICE = "Sharing or publishing the contents in part or full is liable for legal action."
 
 
 def open_reader() -> PdfReader:
@@ -57,9 +53,7 @@ def sample_indexes(page_count: int) -> list[int]:
 
 def join_placeholders(text: str) -> str:
     """Put each table or figure placeholder on one line: [Table N-N. Title]."""
-    return PLACEHOLDER_SPAN.sub(
-        lambda m: "[" + " ".join(m.group(1).split()) + "]", text
-    )
+    return PLACEHOLDER_SPAN.sub(lambda m: "[" + " ".join(m.group(1).split()) + "]", text)
 
 
 def strip_watermark(raw: str) -> str:
@@ -76,9 +70,7 @@ def strip_watermark(raw: str) -> str:
         block = lines[i : i + 4]
         if len(block) == 4 and is_watermark_block(block):
             i += 4
-        elif len(block) >= 3 and is_watermark_block(
-            ["", *block[:3]], check_email=False
-        ):
+        elif len(block) >= 3 and is_watermark_block(["", *block[:3]], check_email=False):
             i += 3
         else:
             kept.append(lines[i])
@@ -93,9 +85,7 @@ def is_watermark_block(block: list[str], check_email: bool = True) -> bool:
     """True for [email line, code line, personal-use line, notice line]."""
     personal = WATERMARK_PERSONAL.match(block[2].strip())
     if not (
-        personal
-        and WATERMARK_CODE.match(block[1].strip())
-        and block[3].strip() == WATERMARK_NOTICE
+        personal and WATERMARK_CODE.match(block[1].strip()) and block[3].strip() == WATERMARK_NOTICE
     ):
         return False
     return not check_email or block[0].strip() == personal.group(1)

@@ -45,11 +45,9 @@ def strip_footer(lines: list[str], label: str) -> list[str]:
 
 def breaks_rule_a(lines: list[str]) -> set[int]:
     """Positions i where a paragraph ends after lines[i]: a blank line follows."""
-    return {
-        i
-        for i in range(len(lines) - 1)
-        if lines[i].strip() and not lines[i + 1].strip()
-    } | ({len(lines) - 1} if lines and lines[-1].strip() else set())
+    return {i for i in range(len(lines) - 1) if lines[i].strip() and not lines[i + 1].strip()} | (
+        {len(lines) - 1} if lines and lines[-1].strip() else set()
+    )
 
 
 def breaks_rule_b(lines: list[str]) -> set[int]:
@@ -88,9 +86,7 @@ def breaks_rule_b2(lines: list[str]) -> set[int]:
         starts_new = following[0].isupper() or following.startswith(BULLET)
         sentence_break = SENTENCE_END.search(last) and starts_new and fits
         list_end = (
-            last.startswith(BULLET)
-            and not following.startswith(BULLET)
-            and following[0].isupper()
+            last.startswith(BULLET) and not following.startswith(BULLET) and following[0].isupper()
         )
         if sentence_break or list_end:
             found.add(here)
@@ -129,9 +125,7 @@ def breaks_rule_b3(lines: list[str]) -> set[int]:
         starts_new = following[0].isupper() or following.startswith(BULLET)
         sentence_break = ends_sentence and starts_new and gap >= 0
         list_end = (
-            last.startswith(BULLET)
-            and not following.startswith(BULLET)
-            and following[0].isupper()
+            last.startswith(BULLET) and not following.startswith(BULLET) and following[0].isupper()
         )
         heading_break = ends_sentence and is_heading(following)
         if sentence_break or list_end or heading_break:
@@ -176,12 +170,8 @@ def main() -> int:
                 f"{blank} blank. Rule A: {len(a)} paragraphs. Rule B: {len(b)} paragraphs.\n"
                 f"<A> and <B> mark the end of a paragraph under each rule.\n\n"
             )
-            (CACHE_DIR / f"paragraphs_{index}.txt").write_text(
-                header + view(lines, a, b)
-            )
-            summary.append(
-                (index, page["label"], group, len(lines), blank, len(a), len(b))
-            )
+            (CACHE_DIR / f"paragraphs_{index}.txt").write_text(header + view(lines, a, b))
+            summary.append((index, page["label"], group, len(lines), blank, len(a), len(b)))
     print("index  label  lines  blank  A  B   group")
     for index, label, group, n, blank, na, nb in summary:
         print(f"{index:5d}  {label:>5}  {n:5d}  {blank:5d}  {na:2d}  {nb:2d}  {group}")
@@ -196,9 +186,7 @@ def main() -> int:
     path = CACHE_DIR / "paragraph_checks_template.json"
     path.write_text(json.dumps(template, indent=2))
     pages_with_blanks = sum(1 for s in summary if s[4] > 0)
-    print(
-        f"\npages with at least one blank line: {pages_with_blanks} of {len(summary)}"
-    )
+    print(f"\npages with at least one blank line: {pages_with_blanks} of {len(summary)}")
     print(f"views: {CACHE_DIR}/paragraphs_<index>.txt; template: {path.name}")
     return 0
 

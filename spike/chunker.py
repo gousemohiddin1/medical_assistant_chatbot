@@ -22,9 +22,7 @@ from cleanup import build_word_lists, join_lines, page_lines
 from common import load_pages, sample_indexes
 from tokenizers import Tokenizer
 
-TOKENIZER_PATH = (
-    Path.home() / ".cache/chroma/onnx_models/all-MiniLM-L6-v2/onnx/tokenizer.json"
-)
+TOKENIZER_PATH = Path.home() / ".cache/chroma/onnx_models/all-MiniLM-L6-v2/onnx/tokenizer.json"
 TOKEN_LIMIT = 256
 MIN_CHARS = 500
 MAX_STEPS = (800, 700, 600, 500, 400, 300)
@@ -130,10 +128,7 @@ def main() -> int:
     pages = load_pages()
     all_lines = [page_lines(p) for p in pages]
     words, compounds = build_word_lists(all_lines)
-    cleaned = [
-        join_lines(lines, words, compounds, collections.Counter())
-        for lines in all_lines
-    ]
+    cleaned = [join_lines(lines, words, compounds, collections.Counter()) for lines in all_lines]
     sample = [cleaned[i] for i in sample_indexes(len(pages)) if cleaned[i]]
     whole = [t for t in cleaned if t]
     for max_chars in MAX_STEPS:

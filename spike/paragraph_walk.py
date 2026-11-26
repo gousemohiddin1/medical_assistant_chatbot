@@ -71,9 +71,7 @@ def spots(lines: list[str]) -> tuple[list[int], list[int], list[int]]:
 def show(index: int) -> None:
     page, lines = page_lines(index)
     a, b, p = spots(lines)
-    print(
-        f"Find the page with {page['label']} printed at the bottom (file position {index + 1})."
-    )
+    print(f"Find the page with {page['label']} printed at the bottom (file position {index + 1}).")
     print(f"Rule B3 cuts it into {len(breaks_rule_b3(lines))} paragraphs.\n")
     groups = (
         ("A", a, "the program puts a break here"),
@@ -83,9 +81,7 @@ def show(index: int) -> None:
     for tag, found, meaning in groups:
         print(f"SPOTS {tag}: {meaning}. Does a new paragraph start after the bar?\n")
         for n, i in enumerate(found, start=1):
-            print(
-                f"{tag}{n}. ...{words(lines[i], False)}  |  {words(lines[i + 1], True)}..."
-            )
+            print(f"{tag}{n}. ...{words(lines[i], False)}  |  {words(lines[i + 1], True)}...")
         if not found:
             print("(none)")
         print()
@@ -122,9 +118,7 @@ def tally(labels: dict) -> str:
     return "\n".join(out)
 
 
-def record(
-    index: int, no: list[str], yes: list[str], p_yes: list[str], note: str
-) -> None:
+def record(index: int, no: list[str], yes: list[str], p_yes: list[str], note: str) -> None:
     _, lines = page_lines(index)
     a, b, p = spots(lines)
     wrong_a = {a[int(s[1:]) - 1] for s in no}
@@ -174,12 +168,8 @@ def main() -> int:
     skip_parser.add_argument("--reason", required=True)
     record_parser = sub.add_parser("record")
     record_parser.add_argument("index", type=int)
-    record_parser.add_argument(
-        "--no", nargs="*", default=[], help="A spots with no new paragraph"
-    )
-    record_parser.add_argument(
-        "--yes", nargs="*", default=[], help="B spots with a new paragraph"
-    )
+    record_parser.add_argument("--no", nargs="*", default=[], help="A spots with no new paragraph")
+    record_parser.add_argument("--yes", nargs="*", default=[], help="B spots with a new paragraph")
     record_parser.add_argument(
         "--p-yes", nargs="*", default=[], help="P spots with a new paragraph"
     )
