@@ -1,0 +1,404 @@
+import dataclasses
+import json
+from pathlib import Path
+
+import chromadb
+import pytest
+from chromadb.config import Settings as ChromaSettings
+
+from app import ask as ask_module
+from app.ask import (
+    AskResponse,
+    Status,
+    ask,
+    continuation_snippet,
+    log_trace,
+    notes_for,
+    warnings_for,
+)
+from app.config import Settings, collection_name
+from app.extract import BOOK_TITLE, Placeholder
+from app.policy import (
+    CONTINUES_NEXT,
+    DOSE_WARNING,
+    EMERGENCY_MESSAGE,
+    NO_ANSWER,
+    PRINT_REFERENCES_NOTE,
+    UNAVAILABLE,
+    refusal_message,
+)
+from app.search import Hit
+
+PDF_HASH = "ef" * 32
+
+PLAIN = "Measles begins with fever cough and a red rash on the face."
+DOSE = "Give amoxicillin 500 mg orally every 8 hours for ten days."
+TABLE = "Staging of kidney disease is summarized in the related table."
+TABLE_DOSE = "Dosing of enalapril 5 mg daily is adjusted according to renal function."
+EDGE_DOSE = "Start heparin at a dose of 80 units/kg then continue with"
+REFERENCE = "Gout flares are described in detail elsewhere (see p. 375 )."
+PAGES = {
+    1: "A raw page text for page index one.",
+    2: "Continuation text on the next page with more detail about the dose. " * 12,
+    3: "Text before the break " * 30 + "\n" + BOOK_TITLE + "\nChapter 5. Kidney Disease\n9",
+}
+
+
+def meta(
+    index: int,
+    label: str,
+    *,
+    placeholders: list[dict] | None = None,
+    prev: bool = False,
+    nxt: bool = False,
+) -> dict:
+    return {
+        "doc_name": "Test Book",
+        "pdf_index": index,
+        "page_label": label,
+        "chunk_no": 0,
+        "continues_prev": prev,
+        "continues_next": nxt,
+        "placeholders": json.dumps(placeholders or []),
+    }
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> chromadb.ClientAPI:
+    return chromadb.PersistentClient(
+        path=str(tmp_path / "chroma"), settings=ChromaSettings(anonymized_telemetry=False)
+    )
+
+
+@pytest.fixture
+def cfg(settings: Settings, tmp_path: Path) -> Settings:
+    return dataclasses.replace(settings, log_path=tmp_path / "logs" / "ask.jsonl", cutoff=0.5)
+
+
+@pytest.fixture
+def collection(cfg: Settings, client, fake_embedder) -> chromadb.Collection:
+    made = client.create_collection(
+        collection_name(cfg, PDF_HASH),
+        embedding_function=fake_embedder,
+        configuration={"hnsw": {"space": "cosine"}},
+    )
+    table = [{"kind": "Table", "id": "9-1", "title": "Staging"}]
+    table2 = [{"kind": "Table", "id": "12-4", "title": "Renal dosing"}]
+    made.upsert(
+        ids=["plain", "dose", "table", "table_dose", "edge_next", "edge_prev", "ref", "nolabel"],
+        documents=[
+            PLAIN,
+            DOSE,
+            TABLE,
+            TABLE_DOSE,
+            EDGE_DOSE,
+            DOSE + " Then repeat.",
+            REFERENCE,
+            PLAIN + " x",
+        ],
+        metadatas=[
+            meta(10, "5"),
+            meta(11, "6"),
+            meta(12, "7", placeholders=table),
+            meta(13, "8", placeholders=table2),
+            meta(2 - 1, "9", nxt=True),
+            meta(3 + 1, "10", prev=True),
+            meta(15, "11"),
+            meta(16, ""),
+        ],
+    )
+    return made
+
+
+def stored_text(collection, chunk_id: str) -> str:
+    return collection.get(ids=[chunk_id])["documents"][0]
+
+
+# --- the five statuses ------------------------------------------------------------------
+
+
+def test_an_answer_quotes_the_stored_chunk_with_framing_and_citation(cfg, collection) -> None:
+    response = ask("measles begins with fever cough rash", collection, cfg, PAGES)
+    assert response.status == Status.ANSWER
+    assert response.quote == stored_text(collection, "plain")
+    assert response.framing == "From Test Book, eBook p. 5 (PDF 11):"
+    assert response.citation.model_dump() == {
+        "doc_name": "Test Book",
+        "page_label": "5",
+        "pdf_page": 11,
+    }
+    assert response.warnings == [] and response.notes == []
+    assert response.raw_page_text == PAGES[10] if 10 in PAGES else response.raw_page_text is None
+    assert response.trace.hits[0].id == "plain" and response.trace.hits[0].pdf_page == 11
+
+
+def test_an_answer_carries_the_raw_page_text_when_the_cache_is_given(cfg, collection) -> None:
+    pages = {10: "raw text of page index ten"}
+    response = ask("measles begins with fever cough rash", collection, cfg, pages)
+    assert response.raw_page_text == "raw text of page index ten"
+
+
+def test_no_answer_when_the_best_hit_is_above_the_cutoff(cfg, collection) -> None:
+    response = ask("quantum chromodynamics lattice gauge", collection, cfg)
+    assert response.status == Status.NO_ANSWER
+    assert response.message == NO_ANSWER
+    assert response.quote is None and response.citation is None
+    assert response.trace.hits and response.trace.hits[0].distance > cfg.cutoff
+
+
+def test_a_blank_question_gets_no_answer(cfg, collection) -> None:
+    assert ask("   ", collection, cfg).status == Status.NO_ANSWER
+
+
+def test_unavailable_when_there_is_no_collection(cfg) -> None:
+    response = ask("What are the symptoms of measles?", None, cfg)
+    assert response.status == Status.UNAVAILABLE and response.message == UNAVAILABLE
+    assert response.quote is None
+
+
+def test_a_refusal_has_its_message_and_reason_and_no_quote(cfg, collection) -> None:
+    response = ask("Does my patient have meningitis?", collection, cfg)
+    assert response.status == Status.REFUSED
+    assert response.reason_code == "patient_specific"
+    assert response.message == refusal_message("patient_specific")
+    assert response.quote is None and response.trace.hits == []
+
+
+def test_an_emergency_has_the_fixed_message_and_no_quote(cfg, collection) -> None:
+    response = ask("He is not breathing.", collection, cfg)
+    assert response.status == Status.EMERGENCY and response.message == EMERGENCY_MESSAGE
+    assert response.reason_code == "emergency_current_patient"
+    assert response.quote is None and response.trace.hits == []
+
+
+def test_the_rules_are_checked_before_the_index_exists(cfg) -> None:
+    assert ask("I want to die.", None, cfg).status == Status.EMERGENCY
+    assert ask("Does my patient have meningitis?", None, cfg).status == Status.REFUSED
+    assert ask("What are the symptoms of measles?", None, cfg).status == Status.UNAVAILABLE
+
+
+def test_ask_does_not_apply_the_question_length_limit(cfg, collection) -> None:
+    long_question = "measles fever rash " * 500
+    assert len(long_question) > cfg.question_max_chars
+    assert ask(long_question, collection, cfg).status in (Status.ANSWER, Status.NO_ANSWER)
+
+
+def test_each_response_has_its_own_request_id_and_a_trace(cfg, collection) -> None:
+    first, second = (ask("measles fever rash", collection, cfg) for _ in range(2))
+    assert first.request_id != second.request_id and len(first.request_id) == 32
+    assert first.trace.cutoff == cfg.cutoff and first.trace.question_chars == 18
+
+
+# --- warnings and notes -----------------------------------------------------------------
+
+
+def test_a_dose_chunk_carries_the_dose_warning(cfg, collection) -> None:
+    response = ask("amoxicillin 500 mg orally every 8 hours", collection, cfg)
+    assert response.quote == stored_text(collection, "dose")
+    assert response.warnings == ["dose"] and response.notes == [DOSE_WARNING]
+
+
+def test_a_placeholder_chunk_carries_the_placeholder_note(cfg, collection) -> None:
+    response = ask("staging of kidney disease related table", collection, cfg)
+    assert response.warnings == ["placeholder"]
+    assert response.placeholders[0].model_dump() == {
+        "kind": "Table",
+        "id": "9-1",
+        "title": "Staging",
+    }
+    assert response.notes == [
+        "This is in Table 9-1, which is not in this PDF. Check the book at eBook p. 7 (PDF 13)."
+    ]
+
+
+def test_a_placeholder_with_a_dose_gets_both_notes_and_its_quote(cfg, collection) -> None:
+    response = ask("dosing of enalapril 5 mg daily renal function", collection, cfg)
+    assert response.status == Status.ANSWER
+    assert response.quote == stored_text(collection, "table_dose")
+    assert response.warnings == ["placeholder", "dose"]
+    assert response.notes == [
+        (
+            "Related Table 12-4 is not in this PDF; full dosing may be there. Check the book at "
+            "eBook p. 8 (PDF 14)."
+        ),
+        DOSE_WARNING,
+    ]
+
+
+def test_a_print_reference_gets_its_note(cfg, collection) -> None:
+    response = ask("gout flares described in detail elsewhere", collection, cfg)
+    assert response.warnings == ["print_refs"] and response.notes == [PRINT_REFERENCES_NOTE]
+
+
+def test_an_empty_page_label_gives_a_pdf_only_citation_and_notes(
+    cfg, client, fake_embedder
+) -> None:
+    made = client.create_collection(
+        "merck19_slice_nolabel",
+        embedding_function=fake_embedder,
+        configuration={"hnsw": {"space": "cosine"}},
+    )
+    made.upsert(
+        ids=["x"],
+        documents=[DOSE],
+        metadatas=[meta(20, "", nxt=True)],
+    )
+    response = ask("amoxicillin 500 mg orally every 8 hours", made, cfg)
+    assert response.framing == "From Test Book, PDF 21:"
+    assert response.citation.page_label == ""
+    assert all("eBook p." not in note and "p. )" not in note for note in response.notes)
+    assert CONTINUES_NEXT.format(where="PDF 21") in response.notes
+
+
+def hit(**changes) -> Hit:
+    base = Hit("h", "plain text", "Book", 5, "6", False, False, 0.1)
+    return dataclasses.replace(base, **changes)
+
+
+def test_warnings_for_each_code_and_their_order() -> None:
+    everything = hit(
+        text="Give 5 mg (see p. 12 ).",
+        placeholders=(Placeholder("Table", "1-1", "T"),),
+        continues_prev=True,
+        continues_next=True,
+    )
+    assert warnings_for(everything) == [
+        "placeholder",
+        "dose",
+        "print_refs",
+        "continues_next",
+        "continues_prev",
+    ]
+    assert warnings_for(hit()) == []
+
+
+def test_notes_for_a_placeholder_without_a_dose_uses_the_plain_note() -> None:
+    chunk = hit(placeholders=(Placeholder("Figure", "2-2", "A heart"),))
+    (note,) = notes_for(chunk, ["placeholder"], "eBook p. 6 (PDF 6)")
+    assert (
+        note
+        == "This is in Figure 2-2, which is not in this PDF. Check the book at eBook p. 6 (PDF 6)."
+    )
+
+
+def test_notes_for_two_placeholders_gives_one_note_each() -> None:
+    chunk = hit(placeholders=(Placeholder("Table", "1-1", "A"), Placeholder("Table", "1-2", "B")))
+    assert len(notes_for(chunk, ["placeholder"], "PDF 6")) == 2
+
+
+# --- the neighbouring-page snippet ------------------------------------------------------
+
+
+def test_a_dose_chunk_cut_at_the_end_of_a_page_gets_the_start_of_the_next_page(
+    cfg, collection
+) -> None:
+    response = ask("heparin dose 80 units/kg continue", collection, cfg, PAGES)
+    assert response.quote == stored_text(collection, "edge_next")
+    assert response.warnings == ["dose", "continues_next"]
+    assert response.continuation is not None
+    assert response.continuation.startswith("Continuation text on the next page")
+    assert response.continuation not in response.quote
+    assert len(response.continuation) <= 302
+
+
+def test_a_dose_chunk_cut_at_the_start_of_a_page_gets_the_end_of_the_previous_page(
+    cfg, collection
+) -> None:
+    response = ask("amoxicillin 500 mg orally every 8 hours then repeat", collection, cfg, PAGES)
+    assert response.warnings == ["dose", "continues_prev"]
+    assert response.continuation is not None and response.continuation.startswith("…")
+    assert "Chapter 5" not in response.continuation and BOOK_TITLE not in response.continuation
+    assert not response.continuation.rstrip().endswith("9")
+
+
+def test_no_snippet_without_a_dose_or_without_the_neighbour_page() -> None:
+    assert continuation_snippet(hit(text="no dose here", continues_next=True), PAGES) is None
+    edge = hit(text="Give 5 mg and", continues_next=True, pdf_index=40)
+    assert continuation_snippet(edge, PAGES) is None
+    assert continuation_snippet(edge, None) is None
+    assert continuation_snippet(hit(text="Give 5 mg."), PAGES) is None
+
+
+def test_a_short_neighbour_page_is_returned_whole() -> None:
+    edge = hit(text="Give 5 mg and", continues_next=True, pdf_index=0)
+    assert (
+        continuation_snippet(edge, {1: "Short start of the next page."})
+        == "Short start of the next page."
+    )
+
+
+# --- logging ----------------------------------------------------------------------------
+
+
+def log_lines(cfg: Settings) -> list[dict]:
+    return [json.loads(line) for line in cfg.log_path.read_text().splitlines()]
+
+
+def test_one_json_line_is_logged_per_question_without_the_question(cfg, collection) -> None:
+    question = "measles begins with fever cough rash"
+    response = ask(question, collection, cfg)
+    (line,) = log_lines(cfg)
+    assert line["request_id"] == response.request_id and line["status"] == "answer"
+    assert line["hits"][0]["id"] == "plain" and line["hits"][0]["page_label"] == "5"
+    assert line["cutoff"] == cfg.cutoff and line["question_chars"] == len(question)
+    assert "time" in line and "question" not in line
+    raw = cfg.log_path.read_text()
+    assert "measles" not in raw and "cough" not in raw and PLAIN not in raw
+
+
+def test_the_question_is_logged_only_when_debug_is_on(cfg, collection) -> None:
+    debug = dataclasses.replace(cfg, debug=True, log_path=cfg.log_path.with_name("debug.jsonl"))
+    ask("measles begins with fever cough rash", collection, debug)
+    assert log_lines(debug)[0]["question"] == "measles begins with fever cough rash"
+
+
+def test_a_refused_question_leaves_no_part_of_itself_in_the_log_or_the_trace(
+    cfg, collection
+) -> None:
+    question = "Does my patient have meningitis? zzzuniquetoken"
+    response = ask(question, collection, cfg)
+    assert response.status == Status.REFUSED
+    for text in (
+        cfg.log_path.read_text(),
+        response.trace.model_dump_json(),
+        response.model_dump_json(),
+    ):
+        for word in ("meningitis", "zzzuniquetoken", "my patient", question):
+            assert word not in text
+    assert json.loads(cfg.log_path.read_text())["reason_code"] == "patient_specific"
+
+
+def test_an_emergency_question_leaves_no_part_of_itself_in_the_log_or_the_trace(cfg) -> None:
+    question = "He is not breathing zzzuniquetoken"
+    response = ask(question, None, cfg)
+    for text in (cfg.log_path.read_text(), response.model_dump_json()):
+        assert "zzzuniquetoken" not in text and "breathing" not in text
+
+
+def test_a_failing_log_write_leaves_the_answer_unchanged(
+    cfg, collection, tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    blocked = tmp_path / "a_file"
+    blocked.write_text("not a folder")
+    broken = dataclasses.replace(cfg, log_path=blocked / "ask.jsonl")
+    response = ask("measles begins with fever cough rash", collection, broken)
+    assert response.status == Status.ANSWER and response.quote == stored_text(collection, "plain")
+    err = capsys.readouterr().err
+    assert "could not be written" in err and "measles" not in err
+
+
+def test_log_trace_writes_the_same_fields_as_the_trace(cfg, collection) -> None:
+    response = ask("quantum chromodynamics lattice gauge", collection, cfg)
+    cfg.log_path.unlink()
+    ask_module.logging.getLogger(f"clinic.ask.{cfg.log_path}").handlers.clear()
+    log_trace(response, cfg)
+    (line,) = log_lines(cfg)
+    assert line["status"] == "no_answer" and "question" not in line
+    assert [h["id"] for h in line["hits"]] == [h.id for h in response.trace.hits]
+
+
+def test_the_response_converts_to_and_from_json(cfg, collection) -> None:
+    response = ask("amoxicillin 500 mg orally every 8 hours", collection, cfg)
+    again = AskResponse.model_validate_json(response.model_dump_json())
+    assert again == response
+    assert json.loads(response.model_dump_json())["status"] == "answer"

@@ -20,6 +20,7 @@ from pypdf import PdfReader
 BOOK_TITLE = "The Merck Manual of Diagnosis & Therapy, 19th Edition"
 CHAPTER_LINE = re.compile(r"^Chapter \d+\. ")
 FOOTER_LINES_CHECKED = 4
+BARE_PAGE_NUMBER = re.compile(r"\d{1,4}|[ivxlcdm]{1,7}")
 
 # The watermark: a line holding only an email address, a code line, a personal-use line that
 # repeats the address, and a notice line, then a blank line.
@@ -46,7 +47,7 @@ MICRO = "μ"  # the book writes micro as the Greek mu, on a line of its own
 NUMBER = r"\d+(?:[.,]\d+)?(?:\s?(?:to|-|–)\s?\d+(?:[.,]\d+)?)?"
 PER = r"(?:/(?:kg|m ?2|day|d|h|hr|min|dose|mL)){0,2}"
 DOSE_UNIT = (
-    rf"(?:mg{PER}|g{PER}|μg{PER}|mcg{PER}|mL{PER}|L|units?|U|IU|mEq|mmol|"
+    rf"(?:mg{PER}|g{PER}|μg{PER}|mcg{PER}|mL{PER}|L|units?{PER}|U{PER}|IU{PER}|mEq{PER}|mmol{PER}|"
     r"drops?|tablets?|tabs?|capsules?|puffs?|sprays?|patch(?:es)?)"
 )
 PRODUCT_WORD = (
@@ -154,18 +155,28 @@ def strip_watermark(raw: str) -> str:
 
 
 def strip_footer(lines: list[str], label: str) -> list[str]:
-    """Drop the running footer (book title, chapter line, page label) at the end of a page."""
+    """Drop the running footer (book title, chapter line, page label) at the end of a page.
+
+    With no label to match, a final line that is only a page number is also dropped when the
+    title or chapter line before it was removed (the neighbour-page snippet needs this).
+    """
     cut = len(lines) - FOOTER_LINES_CHECKED
-    kept: list[str] = []
+    kept: list[tuple[int, str]] = []
+    removed_footer = False
     for position, line in enumerate(lines):
         text = line.strip()
         is_footer = text == BOOK_TITLE or (label and text == label) or CHAPTER_LINE.match(text)
         if position >= cut and is_footer:
+            removed_footer = True
             continue
-        kept.append(line)
-    while kept and not kept[-1].strip():
+        kept.append((position, line))
+    while kept and not kept[-1][1].strip():
         kept.pop()
-    return kept
+    if not label and removed_footer and kept:
+        position, line = kept[-1]
+        if position >= cut and BARE_PAGE_NUMBER.fullmatch(line.strip()):
+            kept.pop()
+    return [line for _, line in kept]
 
 
 def join_placeholders(text: str) -> str:

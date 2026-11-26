@@ -102,6 +102,12 @@ def test_strip_footer_only_looks_at_the_last_lines() -> None:
     assert strip_footer(lines, "12") == lines
 
 
+def test_strip_footer_with_no_label_drops_a_page_number_that_follows_the_footer() -> None:
+    lines = ["body one", "body two", BOOK_TITLE, "Chapter 3. Heart Disorders", "12"]
+    assert strip_footer(lines, "") == ["body one", "body two"]
+    assert strip_footer(["body", BOOK_TITLE, "ii"], "") == ["body"]
+
+
 def test_strip_footer_with_no_label_keeps_a_bare_number() -> None:
     lines = ["body", "text", "12"]
     assert strip_footer(lines, "") == lines
@@ -254,6 +260,10 @@ def test_build_word_lists_skips_failed_pages_and_split_fragments() -> None:
         "0.5-1 mg",
         "1% hydrocortisone cream",
         "15 mg/mL drops",
+        "80 units/kg",
+        "20 mEq/kg",
+        "100 IU/day",
+        "0.5 units/kg/h",
     ],
 )
 def test_contains_dose_matches_doses(text: str) -> None:
@@ -274,6 +284,9 @@ def test_contains_dose_matches_doses(text: str) -> None:
         "SpO2 94%",
         "120/80 mm Hg",
         "37 °C",
+        "40 U/L",
+        "4 mmol/L",
+        "10 units/dL",
     ],
 )
 def test_contains_dose_ignores_measurements(text: str) -> None:

@@ -1,0 +1,269 @@
+"""The answer path: question in, one AskResponse out.
+
+Order of checks: emergency and refusal rules first (no search, no quote), then "is the index
+there", then the search and the cutoff. Milestone 1 returns the best chunk exactly as stored; no
+text is generated. Every response carries a request id and a trace, and one JSON line is logged.
+"""
+
+import json
+import logging
+import sys
+import uuid
+from datetime import UTC, datetime
+from enum import StrEnum
+from pathlib import Path
+
+import chromadb
+from pydantic import BaseModel, Field
+
+from app.config import Settings
+from app.extract import clean_text, contains_dose, has_print_references
+from app.policy import (
+    CONTINUES_NEXT,
+    CONTINUES_PREV,
+    DOSE_WARNING,
+    NO_ANSWER,
+    OK,
+    PLACEHOLDER_DOSE_NOTE,
+    PLACEHOLDER_NOTE,
+    PRINT_REFERENCES_NOTE,
+    UNAVAILABLE,
+    Verdict,
+    build_framing,
+    check_question,
+    message_for,
+    where_text,
+)
+from app.search import Hit, search, within_cutoff
+
+SNIPPET_CHARS = 300
+
+WARNING_PLACEHOLDER = "placeholder"
+WARNING_DOSE = "dose"
+WARNING_PRINT_REFS = "print_refs"
+WARNING_CONTINUES_NEXT = "continues_next"
+WARNING_CONTINUES_PREV = "continues_prev"
+
+
+class Status(StrEnum):
+    ANSWER = "answer"
+    NO_ANSWER = "no_answer"
+    REFUSED = "refused"
+    EMERGENCY = "emergency"
+    UNAVAILABLE = "unavailable"
+
+
+class Citation(BaseModel):
+    doc_name: str
+    page_label: str
+    pdf_page: int  # the 1-based PDF page: pdf_index plus 1
+
+
+class PlaceholderInfo(BaseModel):
+    kind: str  # "Table" or "Figure"
+    id: str  # such as "171-4"
+    title: str
+
+
+class TraceHit(BaseModel):
+    id: str
+    distance: float
+    page_label: str
+    pdf_page: int
+
+
+class Trace(BaseModel):
+    rule_name: str | None = None
+    reason_code: str | None = None
+    hits: list[TraceHit] = Field(default_factory=list)
+    cutoff: float
+    question_chars: int  # the length only: the question text is never in a trace
+
+
+class AskResponse(BaseModel):
+    status: Status
+    request_id: str
+    framing: str | None = None
+    quote: str | None = None
+    message: str | None = None
+    raw_page_text: str | None = None
+    citation: Citation | None = None
+    warnings: list[str] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)  # ready-to-show text for each warning
+    continuation: str | None = None
+    placeholders: list[PlaceholderInfo] = Field(default_factory=list)
+    reason_code: str | None = None
+    trace: Trace
+
+
+def warnings_for(hit: Hit) -> list[str]:
+    """The warning codes for a quote, from the chunk's own text and stored flags."""
+    found = []
+    if hit.placeholders:
+        found.append(WARNING_PLACEHOLDER)
+    if contains_dose(hit.text):
+        found.append(WARNING_DOSE)
+    if has_print_references(hit.text):
+        found.append(WARNING_PRINT_REFS)
+    if hit.continues_next:
+        found.append(WARNING_CONTINUES_NEXT)
+    if hit.continues_prev:
+        found.append(WARNING_CONTINUES_PREV)
+    return found
+
+
+def notes_for(hit: Hit, warnings: list[str], where: str) -> list[str]:
+    """The note text for each warning. A placeholder next to a dose gets the dosing wording."""
+    with_dose = WARNING_DOSE in warnings
+    notes: list[str] = []
+    for code in warnings:
+        if code == WARNING_PLACEHOLDER:
+            template = PLACEHOLDER_DOSE_NOTE if with_dose else PLACEHOLDER_NOTE
+            notes += [template.format(kind=p.kind, id=p.id, where=where) for p in hit.placeholders]
+        elif code == WARNING_DOSE:
+            notes.append(DOSE_WARNING)
+        elif code == WARNING_PRINT_REFS:
+            notes.append(PRINT_REFERENCES_NOTE)
+        elif code == WARNING_CONTINUES_NEXT:
+            notes.append(CONTINUES_NEXT.format(where=where))
+        elif code == WARNING_CONTINUES_PREV:
+            notes.append(CONTINUES_PREV.format(where=where))
+    return notes
+
+
+def continuation_snippet(hit: Hit, raw_pages: dict[int, str] | None) -> str | None:
+    """A short piece of the neighbouring page, for a dose chunk that may be cut at a page edge.
+
+    The start of the next page when the chunk continues next (preferred), otherwise the end of
+    the previous page. None when the chunk has no dose or no cue, or the neighbour is not in the
+    cache (a page outside the slice). It is shown apart from the quote and is never part of it.
+    """
+    if not raw_pages or not contains_dose(hit.text):
+        return None
+    if hit.continues_next:
+        raw = raw_pages.get(hit.pdf_index + 1)
+        text = clean_text(raw) if raw else ""
+        if not text:
+            return None
+        return text if len(text) <= SNIPPET_CHARS else text[:SNIPPET_CHARS].rsplit(" ", 1)[0] + "…"
+    if hit.continues_prev:
+        raw = raw_pages.get(hit.pdf_index - 1)
+        text = clean_text(raw) if raw else ""
+        if not text:
+            return None
+        if len(text) <= SNIPPET_CHARS:
+            return text
+        return "…" + text[-SNIPPET_CHARS:].split(" ", 1)[-1]
+    return None
+
+
+def answer_from(hit: Hit, raw_pages: dict[int, str] | None) -> dict:
+    """The fields of an `answer` response for the best hit."""
+    pdf_page = hit.pdf_index + 1
+    warnings = warnings_for(hit)
+    where = where_text(hit.page_label, pdf_page)
+    return {
+        "framing": build_framing(hit.page_label, pdf_page, hit.doc_name),
+        "quote": hit.text,
+        "raw_page_text": (raw_pages or {}).get(hit.pdf_index),
+        "citation": Citation(doc_name=hit.doc_name, page_label=hit.page_label, pdf_page=pdf_page),
+        "warnings": warnings,
+        "notes": notes_for(hit, warnings, where),
+        "continuation": continuation_snippet(hit, raw_pages),
+        "placeholders": [
+            PlaceholderInfo(kind=p.kind, id=p.id, title=p.title) for p in hit.placeholders
+        ],
+    }
+
+
+def trace_hits(hits: list[Hit]) -> list[TraceHit]:
+    return [
+        TraceHit(id=h.id, distance=h.distance, page_label=h.page_label, pdf_page=h.pdf_index + 1)
+        for h in hits
+    ]
+
+
+def ask(
+    question: str,
+    collection: chromadb.Collection | None,
+    settings: Settings,
+    raw_pages: dict[int, str] | None = None,
+) -> AskResponse:
+    """Answer one question. The question length limit belongs to the API, not to this function."""
+    request_id = uuid.uuid4().hex
+    verdict = check_question(question)
+    trace = Trace(
+        rule_name=verdict.rule_name,
+        reason_code=verdict.reason_code,
+        cutoff=settings.cutoff,
+        question_chars=len(question),
+    )
+    if verdict.kind != OK:
+        response = rule_response(verdict, request_id, trace)
+    elif collection is None:
+        response = AskResponse(
+            status=Status.UNAVAILABLE, request_id=request_id, message=UNAVAILABLE, trace=trace
+        )
+    else:
+        hits = search(collection, question, settings.top_k)
+        trace.hits = trace_hits(hits)
+        best = within_cutoff(hits, settings.cutoff)
+        if best is None:
+            response = AskResponse(
+                status=Status.NO_ANSWER, request_id=request_id, message=NO_ANSWER, trace=trace
+            )
+        else:
+            response = AskResponse(
+                status=Status.ANSWER,
+                request_id=request_id,
+                trace=trace,
+                **answer_from(best, raw_pages),
+            )
+    try:
+        log_trace(response, settings, question)
+    except Exception:  # noqa: BLE001 - logging is best effort and must not change the answer
+        print("warning: the log line could not be written", file=sys.stderr)
+    return response
+
+
+def rule_response(verdict: Verdict, request_id: str, trace: Trace) -> AskResponse:
+    """The response for an emergency or a refusal: a fixed message, no search, no quote."""
+    status = Status.EMERGENCY if verdict.kind == "emergency" else Status.REFUSED
+    return AskResponse(
+        status=status,
+        request_id=request_id,
+        message=message_for(verdict),
+        reason_code=verdict.reason_code,
+        trace=trace,
+    )
+
+
+def file_logger(path: Path) -> logging.Logger:
+    """A standard-library logger that appends bare JSON lines to `path` (one per path)."""
+    logger = logging.getLogger(f"clinic.ask.{path}")
+    if not logger.handlers:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        handler = logging.FileHandler(path, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        logger.addHandler(handler)
+        logger.setLevel(logging.INFO)
+        logger.propagate = False
+    return logger
+
+
+def log_trace(response: AskResponse, settings: Settings, question: str | None = None) -> None:
+    """Write one JSON line for this response. The question is included only when debug is on."""
+    record: dict[str, object] = {"time": datetime.now(UTC).isoformat(timespec="seconds")}
+    record["request_id"] = response.request_id
+    record["status"] = response.status.value
+    record["rule_name"] = response.trace.rule_name
+    record["reason_code"] = response.trace.reason_code
+    record["hits"] = [
+        {"id": h.id, "distance": round(h.distance, 4), "page_label": h.page_label}
+        for h in response.trace.hits
+    ]
+    record["cutoff"] = response.trace.cutoff
+    record["question_chars"] = response.trace.question_chars
+    if settings.debug and question is not None:
+        record["question"] = question
+    file_logger(settings.log_path).info(json.dumps(record, ensure_ascii=False))

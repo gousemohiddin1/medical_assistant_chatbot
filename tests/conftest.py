@@ -6,11 +6,11 @@ from chromadb import Documents, EmbeddingFunction, Embeddings
 
 from app.config import Settings, load_settings
 
-FAKE_DIMENSIONS = 16
+FAKE_DIMENSIONS = 512
 
 
 class FakeEmbedder(EmbeddingFunction[Documents]):
-    """Turns each word into a bucket of a 16-number vector: no model, no download."""
+    """Turns each word into a bucket of a 512-number vector: no model, no download."""
 
     def __init__(self) -> None:
         pass

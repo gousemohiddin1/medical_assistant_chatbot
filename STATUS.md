@@ -15,14 +15,14 @@
 - **Phase 1, step 1 (Environment): done.** Python 3.13.7 in `.venv/`; pypdf 7.1.1, chromadb 1.5.9, onnxruntime 1.32.0, fastapi, uvicorn, streamlit, httpx, pytest and ruff installed and importing. `.gitignore` and `spike/env_check.py` created. CLAUDE.md and the design now say Python 3.13.
 
 ## In progress
-- **Phase 2, Task 5 (rule check): done and committed.** `app/policy.py` (`Verdict`, `Rule`, `RULES` with the five rules e1, e2, r1, r2, r3, `normalize_question`, `check_question`, `refusal_message`, `message_for`, `where_text`, `build_framing`, and all fixed message constants) and `tests/test_policy.py` (73 tests, including all 20 rows of the design's acceptance list); 239 tests pass, `ruff` clean. The author set the borderline verdicts: the anaphylaxis dose question is an emergency; the stroke-risk question is ok. Config changed to match the design table: `doc_name` "Merck Manual 19th ed." and `cutoff` 0.5 (slice index rebuilt, 977 chunks, the new doc name is stored).
-  - Message wording: the design's text, approved by the author with the commit (2026-11-26).
-  - Still to do in Task 6: the log and trace test (no part of a refused question in a log line or trace); Task 5 tests only that a `Verdict` has no text field.
+- **Phase 2, Task 6 (the answer path): done and committed.** `app/ask.py` (`ask`, the response models with the `notes` list, `warnings_for`, `notes_for`, `continuation_snippet`, `log_trace` with an optional `question`) and `tests/test_ask.py` (36 tests, including the log-and-trace test left over from Task 5); 276 tests pass, `ruff` clean. `ask()` on the real slice index: an answer with framing, quote, warnings and notes for the asthma question; an answer for the epinephrine question (its top chunk has no dose amount, so no dose warning); "no answer" for sourdough bread; the emergency reply for "My patient can't breathe", with 4 log lines and no question text.
+  - Also changed: `strip_footer` drops a final bare page number when it has no label (for the neighbour snippet); the dose pattern now matches "80 units/kg", "20 mEq/kg" and similar (95 misses in the book; labelled result unchanged; recorded in `spike_decisions.md`); the test fake embedder has 512 dimensions (16 collided too often).
+  - Author's decisions (2026-11-26): add `notes` to `AskResponse`; `log_trace` takes an optional `question`.
 
 ## Next
-0. **How to resume:** Task 5 is committed. Explain Task 6 (the answer path: `app/ask.py`, `tests/test_ask.py`) to the author before starting it. It must also finish the log and trace test left over from Task 5.
-1. Phase 2 Task 6: the answer path.
-2. Then Tasks 7 to 12 in the design's order (index, search, policy, ask, question file, eval, API and UI, full-book run).
+0. **How to resume:** Task 6 is committed. Explain Task 7 (the author's question handoff) to the author; it is the author's task, so do not write the question file for them.
+1. Phase 2 Task 7: question handoff (the author's task).
+2. Then Tasks 8 to 12 in the design's order (index, search, policy, ask, question file, eval, API and UI, full-book run).
 
 ## Blockers / decisions
 - **Phase 1 complete, Gate: pass (author, 2026-11-26).** Evidence and carried-over notes: `docs/designs/spike_decisions.md` section 11. The eval should include page-edge dose questions.
@@ -31,9 +31,10 @@
 - Python 3.13 (3.12 is not installed; the author chose 3.13).
 - `httpx2` and `httpcore2` are installed as dependencies of chromadb and related packages.
 - Spike scripts live in `spike/` and are exempt from the "test for every new function" rule. `ruff format` at line length 100 reformatted them (formatting only).
-- Git: branch `main`, local identity for this repo only. Task 1 is committed (36e5687). Task 2 is committed (d0ebde6). Task 3 is committed (b3f8a8e). Task 4 is committed (1adae10). Task 5 is committed.
+- Git: branch `main`, local identity for this repo only. Task 1 is committed (36e5687). Task 2 is committed (d0ebde6). Task 3 is committed (b3f8a8e). Task 4 is committed (1adae10). Task 5 is committed (c31c8b3). Task 6 is committed.
 
 ## Log
+- 2026-11-26: Phase 2 Task 6 done: ask.py, 36 tests; dose pattern extended to units/kg and similar; real slice answers checked.
 - 2026-11-26: Phase 2 Task 5 done: policy.py, 73 tests; borderline verdicts set; doc name and cutoff aligned with the design; slice index rebuilt.
 - 2026-11-26: Phase 2 Task 4 done: search.py, 19 tests; sample queries on the slice index return the expected pages.
 - 2026-11-26: Phase 2 Task 3 done: index.py, 46 tests; slice indexed (977 chunks, 17 s).
