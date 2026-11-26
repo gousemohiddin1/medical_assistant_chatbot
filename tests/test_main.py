@@ -156,13 +156,20 @@ def test_health_with_an_index(cfg, fake_embedder, indexed) -> None:
         "collection": collection_name(cfg, pdf_sha256(cfg.pdf_path)),
         "chunks": 2,
         "scope": "slice",
+        "reranker": False,
     }
 
 
 def test_health_without_an_index(cfg, fake_embedder) -> None:
     with TestClient(create_app(cfg, fake_embedder)) as client:
         body = client.get("/health").json()
-    assert body == {"index_ready": False, "collection": None, "chunks": 0, "scope": "slice"}
+    assert body == {
+        "index_ready": False,
+        "collection": None,
+        "chunks": 0,
+        "scope": "slice",
+        "reranker": False,
+    }
 
 
 # --- startup with something missing -----------------------------------------------------
@@ -211,3 +218,27 @@ def test_open_index_ignores_an_index_built_with_other_settings(cfg, fake_embedde
     other = dataclasses.replace(cfg, chunk_max_chars=700)
     collection, _ = open_index(other, fake_embedder)
     assert collection is None
+
+
+# --- the re-ranker ----------------------------------------------------------------------
+
+
+def test_the_loader_runs_once_at_startup_and_health_reports_it(cfg, fake_embedder, indexed) -> None:
+    calls = []
+
+    def loader(settings):
+        calls.append(settings)
+        return lambda question, texts: [5.0] * len(texts)
+
+    with TestClient(create_app(cfg, fake_embedder, loader)) as client:
+        assert client.get("/health").json()["reranker"] is True
+        body = client.post("/ask", json={"question": "red rash"}).json()
+    assert len(calls) == 1
+    assert body["trace"]["gate"] == "rerank" and body["trace"]["hits"][0]["score"] == 5.0
+
+
+def test_a_loader_that_finds_no_model_means_step_a(cfg, fake_embedder, indexed) -> None:
+    with TestClient(create_app(cfg, fake_embedder, lambda settings: None)) as client:
+        assert client.get("/health").json()["reranker"] is False
+        body = client.post("/ask", json={"question": "red rash"}).json()
+    assert body["trace"]["gate"] == "cosine"

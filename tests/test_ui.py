@@ -286,3 +286,36 @@ def test_a_422_from_the_api_shows_the_length_message(monkeypatch) -> None:
     fake_api(monkeypatch, READY, {}, status=422)
     at = ask(page(), "something")
     assert ui.BAD_QUESTION in texts(at.error)
+
+
+# --- the re-ranker in the "Why" panel -----------------------------------------------------
+
+RERANKED = {
+    **TRACE,
+    "gate": "rerank",
+    "cutoff": 1.75,
+    "hits": [
+        {"id": "c1", "distance": 0.5, "page_label": "5", "pdf_page": 15, "score": 3.456},
+        {"id": "c2", "distance": 0.2, "page_label": "", "pdf_page": 40, "score": 0.5},
+    ],
+}
+
+
+def test_trace_rows_show_the_score_and_test_it_against_the_cutoff_when_reranked() -> None:
+    rows = ui.trace_rows(RERANKED)
+    assert rows[0] == {
+        "chunk": "c1",
+        "distance": 0.5,
+        "page": "eBook p. 5 (PDF 15)",
+        "score": 3.46,
+        "within cutoff": True,
+    }
+    assert rows[1]["score"] == 0.5 and rows[1]["within cutoff"] is False
+
+
+def test_why_summary_names_the_gate() -> None:
+    reranked = ui.why_summary(other("answer", trace=RERANKED))
+    assert any(line.startswith("Gate: re-ranker score") for line in reranked)
+    assert any("Cutoff: 1.75" in line for line in reranked)
+    cosine = ui.why_summary(other("answer"))
+    assert any(line.startswith("Gate: cosine distance") for line in cosine)

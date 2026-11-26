@@ -402,3 +402,78 @@ def test_the_response_converts_to_and_from_json(cfg, collection) -> None:
     again = AskResponse.model_validate_json(response.model_dump_json())
     assert again == response
     assert json.loads(response.model_dump_json())["status"] == "answer"
+
+
+# --- the re-ranker ----------------------------------------------------------------------
+
+
+def scorer_for(scores: dict[str, float]):
+    """A fake scorer: the score of each text comes from a table keyed by the text."""
+
+    def score(question: str, texts) -> list[float]:
+        return [scores.get(text, -9.0) for text in texts]
+
+    return score
+
+
+def test_the_reranker_can_change_which_chunk_is_quoted(cfg, collection) -> None:
+    question = "measles begins with fever cough rash"
+    assert ask(question, collection, cfg, PAGES).trace.hits[0].id == "plain"
+    reranker = scorer_for({PLAIN + " x": 4.0, PLAIN: 3.0})
+    response = ask(question, collection, cfg, PAGES, reranker)
+    assert response.status == Status.ANSWER
+    assert response.quote == stored_text(collection, "nolabel")
+    assert response.trace.gate == "rerank" and response.trace.cutoff == cfg.rerank_cutoff
+    assert [h.score for h in response.trace.hits][:2] == [4.0, 3.0]
+    assert response.trace.hits[0].id == "nolabel"
+
+
+def test_a_score_below_the_rerank_cutoff_is_no_answer_even_when_the_distance_is_small(
+    cfg, collection
+) -> None:
+    question = "measles begins with fever cough rash"
+    low = scorer_for({PLAIN: cfg.rerank_cutoff - 0.01})
+    response = ask(question, collection, cfg, PAGES, low)
+    assert response.status == Status.NO_ANSWER and response.message == NO_ANSWER
+    assert response.quote is None and response.trace.hits[0].distance <= cfg.cutoff
+    high = scorer_for({PLAIN: cfg.rerank_cutoff})
+    assert ask(question, collection, cfg, PAGES, high).status == Status.ANSWER
+
+
+def test_a_score_above_the_cutoff_answers_even_when_the_distance_is_large(cfg, collection) -> None:
+    question = "zebra quantum lattice"
+    assert ask(question, collection, cfg, PAGES).status == Status.NO_ANSWER
+    response = ask(question, collection, cfg, PAGES, lambda q, texts: [9.0] * len(texts))
+    assert response.status == Status.ANSWER and response.trace.gate == "rerank"
+
+
+def test_a_failing_reranker_falls_back_to_the_cosine_gate(cfg, collection, capsys) -> None:
+    def broken(question, texts):
+        raise RuntimeError("model went away")
+
+    response = ask("measles begins with fever cough rash", collection, cfg, PAGES, broken)
+    assert response.status == Status.ANSWER and response.trace.gate == "cosine"
+    assert response.trace.cutoff == cfg.cutoff
+    assert all(h.score is None for h in response.trace.hits)
+    assert "re-ranker failed" in capsys.readouterr().err
+
+
+def test_rules_never_reach_the_reranker(cfg, collection) -> None:
+    def never(question, texts):
+        raise AssertionError("the scorer must not be called")
+
+    assert ask("I am having chest pain right now", collection, cfg, PAGES, never).status in (
+        Status.EMERGENCY,
+        Status.REFUSED,
+    )
+
+
+def test_the_log_line_has_the_gate_and_the_scores_but_no_question(cfg, collection) -> None:
+    question = "measles begins with fever cough rash"
+    ask(question, collection, cfg, PAGES, scorer_for({PLAIN: 3.14159}))
+    line = json.loads(cfg.log_path.read_text().splitlines()[-1])
+    assert line["gate"] == "rerank" and line["cutoff"] == cfg.rerank_cutoff
+    assert line["hits"][0]["score"] == 3.142 and "question" not in line
+    ask(question, collection, cfg, PAGES)
+    plain = json.loads(cfg.log_path.read_text().splitlines()[-1])
+    assert plain["gate"] == "cosine" and "score" not in plain["hits"][0]

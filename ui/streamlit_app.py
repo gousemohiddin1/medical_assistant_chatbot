@@ -59,15 +59,21 @@ def notice_lines(response: dict) -> list[str]:
 
 def trace_rows(trace: dict) -> list[dict]:
     """One row per hit for the "Why" table."""
-    return [
-        {
+    reranked = trace.get("gate") == "rerank"
+    rows = []
+    for hit in trace["hits"]:
+        row = {
             "chunk": hit["id"],
             "distance": round(hit["distance"], 3),
             "page": where_line({"page_label": hit["page_label"], "pdf_page": hit["pdf_page"]}),
-            "within cutoff": hit["distance"] <= trace["cutoff"],
         }
-        for hit in trace["hits"]
-    ]
+        if reranked:
+            row["score"] = round(hit["score"], 2)
+            row["within cutoff"] = hit["score"] >= trace["cutoff"]
+        else:
+            row["within cutoff"] = hit["distance"] <= trace["cutoff"]
+        rows.append(row)
+    return rows
 
 
 def why_summary(response: dict) -> list[str]:
@@ -76,6 +82,10 @@ def why_summary(response: dict) -> list[str]:
     lines = [f"Result: {response['status']}"]
     if trace.get("rule_name"):
         lines.append(f"Rule that fired: {trace['rule_name']} ({trace.get('reason_code')})")
+    if trace.get("gate") == "rerank":
+        lines.append("Gate: re-ranker score (an answer needs a score at or above the cutoff)")
+    else:
+        lines.append("Gate: cosine distance (an answer needs a distance at or below the cutoff)")
     lines.append(
         f"Cutoff: {trace['cutoff']}; question length: {trace['question_chars']} characters"
     )

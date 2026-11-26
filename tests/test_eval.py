@@ -629,3 +629,67 @@ def test_main_calibrate_prints_distances_and_exits_0(
     assert (
         code == 0 and "answerable questions, best distance" in out and "off-book questions" in out
     )
+
+
+# --- with the re-ranker -------------------------------------------------------------------
+
+
+def score_table(table: dict[str, float]):
+    return lambda question, texts: [table.get(text, -9.0) for text in texts]
+
+
+def test_run_eval_passes_the_reranker_to_every_question(cfg, collection) -> None:
+    # every chunk scores far above the cutoff: the unanswerable question is now (wrongly) answered
+    results, _ = run_eval(
+        question_set(), collection, cfg, reranker=lambda q, texts: [9.0] * len(texts)
+    )
+    by_id = {r.id: r for r in results}
+    assert by_id["none"].false_answer is True
+    assert summarize(results).false_answers == 1
+
+
+def test_run_eval_checks_the_quote_of_the_reranked_chunk(cfg, collection) -> None:
+    results, _ = run_eval(
+        question_set(), collection, cfg, reranker=lambda q, texts: [9.0] * len(texts)
+    )
+    checked = [r for r in results if r.quote_matches_stored is not None]
+    assert checked and all(r.quote_matches_stored for r in checked)
+
+
+def test_calibrate_adds_the_best_score_when_there_is_a_reranker(cfg, collection) -> None:
+    rows = calibrate(
+        question_set(),
+        [("o1", "quantum chromodynamics lattice gauge")],
+        collection,
+        cfg,
+        reranker=lambda q, texts: [float(len(t)) for t in texts],
+    )
+    assert all(r.best_score is not None for r in rows)
+    plain = calibrate(question_set(), [], collection, cfg)
+    assert all(r.best_score is None for r in plain)
+
+
+def test_format_calibration_with_scores_suggests_a_score_midpoint() -> None:
+    rows = [
+        Calibration("a1", "answerable", 0.3, True, 3.0),
+        Calibration("a2", "answerable", 0.3, True, 2.5),
+        Calibration("u1", "unanswerable", 0.4, None, 1.0),
+        Calibration("o1", "off-book", 0.8, None, -2.0),
+    ]
+    text = format_calibration(rows, 0.38, 1.75)
+    assert "re-ranker score cutoff in use: 1.75" in text
+    assert "a score cutoff between 1.00 and 2.50 separates them (midpoint 1.75)" in text
+    assert "(score 3.00)" in text
+
+
+def test_format_calibration_with_overlapping_scores_says_so() -> None:
+    rows = [
+        Calibration("a1", "answerable", 0.3, True, 1.0),
+        Calibration("u1", "unanswerable", 0.4, None, 2.0),
+    ]
+    assert "the score groups overlap" in format_calibration(rows, 0.38, 1.75)
+
+
+def test_format_calibration_without_a_reranker_has_no_score_section() -> None:
+    rows = [Calibration("a1", "answerable", 0.3, True), Calibration("u1", "unanswerable", 0.4)]
+    assert "score" not in format_calibration(rows, 0.38)

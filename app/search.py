@@ -25,6 +25,7 @@ class Hit:
     continues_next: bool
     distance: float  # cosine distance: 0 is the same direction, 1 is unrelated, 2 is opposite
     placeholders: tuple[Placeholder, ...] = ()
+    score: float | None = None  # the re-ranker's score; None when the hit was not re-ranked
 
 
 def open_collection(
@@ -91,5 +92,12 @@ def search(collection: chromadb.Collection, question_text: str, top_k: int) -> l
 def within_cutoff(hits: list[Hit], cutoff: float) -> Hit | None:
     """The best hit when its distance is at or below the cutoff; None otherwise."""
     if hits and hits[0].distance <= cutoff:
+        return hits[0]
+    return None
+
+
+def within_score(hits: list[Hit], cutoff: float) -> Hit | None:
+    """The first hit (the best after re-ranking) when its score is at or above the cutoff."""
+    if hits and hits[0].score is not None and hits[0].score >= cutoff:
         return hits[0]
     return None

@@ -34,7 +34,8 @@ from app.policy import (
     message_for,
     where_text,
 )
-from app.search import Hit, search, within_cutoff
+from app.rerank import Scorer, rerank
+from app.search import Hit, search, within_cutoff, within_score
 
 SNIPPET_CHARS = 300
 
@@ -70,13 +71,15 @@ class TraceHit(BaseModel):
     distance: float
     page_label: str
     pdf_page: int
+    score: float | None = None  # the re-ranker's score, when the hits were re-ranked
 
 
 class Trace(BaseModel):
     rule_name: str | None = None
     reason_code: str | None = None
     hits: list[TraceHit] = Field(default_factory=list)
-    cutoff: float
+    cutoff: float  # the cutoff of the gate that was used: a distance or a re-ranker score
+    gate: str = "cosine"  # "rerank" when the re-ranker scored the hits, otherwise "cosine"
     question_chars: int  # the length only: the question text is never in a trace
 
 
@@ -178,7 +181,13 @@ def answer_from(hit: Hit, raw_pages: dict[int, str] | None) -> dict:
 
 def trace_hits(hits: list[Hit]) -> list[TraceHit]:
     return [
-        TraceHit(id=h.id, distance=h.distance, page_label=h.page_label, pdf_page=h.pdf_index + 1)
+        TraceHit(
+            id=h.id,
+            distance=h.distance,
+            page_label=h.page_label,
+            pdf_page=h.pdf_index + 1,
+            score=h.score,
+        )
         for h in hits
     ]
 
@@ -188,8 +197,13 @@ def ask(
     collection: chromadb.Collection | None,
     settings: Settings,
     raw_pages: dict[int, str] | None = None,
+    reranker: Scorer | None = None,
 ) -> AskResponse:
-    """Answer one question. The question length limit belongs to the API, not to this function."""
+    """Answer one question. The question length limit belongs to the API, not to this function.
+
+    With a `reranker` the search results are re-ordered by its score and the score decides
+    "I don't know". Without one (or if it fails) the cosine distance decides, as in Step A.
+    """
     request_id = uuid.uuid4().hex
     verdict = check_question(question)
     trace = Trace(
@@ -206,8 +220,17 @@ def ask(
         )
     else:
         hits = search(collection, question, settings.top_k)
+        if reranker is not None and hits:
+            try:
+                hits = rerank(reranker, question, hits)
+                trace.gate, trace.cutoff = "rerank", settings.rerank_cutoff
+            except Exception:  # noqa: BLE001 - a scorer failure must fall back to Step A, not crash
+                print("warning: the re-ranker failed; using cosine distance", file=sys.stderr)
         trace.hits = trace_hits(hits)
-        best = within_cutoff(hits, settings.cutoff)
+        if trace.gate == "rerank":
+            best = within_score(hits, settings.rerank_cutoff)
+        else:
+            best = within_cutoff(hits, settings.cutoff)
         if best is None:
             response = AskResponse(
                 status=Status.NO_ANSWER, request_id=request_id, message=NO_ANSWER, trace=trace
@@ -260,8 +283,10 @@ def log_trace(response: AskResponse, settings: Settings, question: str | None = 
     record["reason_code"] = response.trace.reason_code
     record["hits"] = [
         {"id": h.id, "distance": round(h.distance, 4), "page_label": h.page_label}
+        | ({} if h.score is None else {"score": round(h.score, 3)})
         for h in response.trace.hits
     ]
+    record["gate"] = response.trace.gate
     record["cutoff"] = response.trace.cutoff
     record["question_chars"] = response.trace.question_chars
     if settings.debug and question is not None:

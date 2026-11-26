@@ -5,7 +5,7 @@ The collection and the raw-page cache are read once at startup. After a new inde
 API must be restarted to see it.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -18,6 +18,7 @@ from pydantic import BaseModel, StringConstraints
 from app.ask import AskResponse, ask
 from app.config import Settings, cache_path, load_settings, pdf_sha256
 from app.extract import load_cache
+from app.rerank import Scorer, load_reranker
 from app.search import open_collection
 
 
@@ -26,6 +27,7 @@ class Health(BaseModel):
     collection: str | None
     chunks: int
     scope: str
+    reranker: bool = False  # True when the local re-ranker model is loaded
 
 
 def open_index(
@@ -51,8 +53,12 @@ def open_index(
 def create_app(
     settings: Settings | None = None,
     embedding_function: chromadb.EmbeddingFunction | None = None,
+    reranker_loader: Callable[[Settings], Scorer | None] | None = None,
 ) -> FastAPI:
-    """Build the API. Tests pass their own settings and a fake embedder."""
+    """Build the API. Tests pass their own settings and a fake embedder.
+
+    `reranker_loader` is called once at startup. Without one the API runs Step A (cosine only).
+    """
     settings = settings or load_settings()
     Question = Annotated[
         str,
@@ -69,6 +75,7 @@ def create_app(
         embedder = embedding_function or DefaultEmbeddingFunction()
         application.state.settings = settings
         application.state.collection, application.state.raw_pages = open_index(settings, embedder)
+        application.state.reranker = reranker_loader(settings) if reranker_loader else None
         yield
 
     api = FastAPI(title="Clinic Reference Assistant", lifespan=lifespan)
@@ -76,7 +83,7 @@ def create_app(
     @api.post("/ask", response_model=AskResponse)
     def ask_endpoint(body: AskRequest, request: Request) -> AskResponse:
         state = request.app.state
-        return ask(body.question, state.collection, state.settings, state.raw_pages)
+        return ask(body.question, state.collection, state.settings, state.raw_pages, state.reranker)
 
     @api.get("/health", response_model=Health)
     def health(request: Request) -> Health:
@@ -87,9 +94,10 @@ def create_app(
             collection=collection.name if collection is not None else None,
             chunks=collection.count() if collection is not None else 0,
             scope=state.settings.scope,
+            reranker=state.reranker is not None,
         )
 
     return api
 
 
-app = create_app()
+app = create_app(reranker_loader=load_reranker)

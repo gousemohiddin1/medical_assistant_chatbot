@@ -1,7 +1,8 @@
 """The evaluation: run the author's questions through ask() and report. Run: python -m app.eval
 
-`python -m app.eval --calibrate` prints the best distance of every answerable and off-book
-question, so the cutoff can be set between them. Exit codes: 0 all fine, 1 an unanswerable
+`python -m app.eval --calibrate` prints the best distance (and, with the re-ranker, the best
+score) of every answerable and off-book question, so the cutoff can be set between them.
+`--no-rerank` runs Step A (cosine only). Exit codes: 0 all fine, 1 an unanswerable
 question received an answer, 2 the run could not start (missing question file or index).
 """
 
@@ -19,6 +20,7 @@ from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
 from app.ask import AskResponse, Status, ask
 from app.config import REPO_ROOT, Settings, cache_path, load_settings, pdf_sha256
 from app.extract import load_cache
+from app.rerank import Scorer, load_reranker, rerank
 from app.search import open_collection, search
 
 QUESTIONS_PATH = REPO_ROOT / "tests" / "questions.json"
@@ -251,6 +253,7 @@ def run_eval(
     collection: chromadb.Collection,
     settings: Settings,
     raw_pages: dict[int, str] | None = None,
+    reranker: Scorer | None = None,
 ) -> tuple[list[Result], int]:
     """Ask every question that applies to the scope. Returns the results and the skipped count."""
     results: list[Result] = []
@@ -260,7 +263,7 @@ def run_eval(
         if question is None:
             skipped += 1
             continue
-        response = ask(question.question, collection, settings, raw_pages)
+        response = ask(question.question, collection, settings, raw_pages, reranker)
         stored = None
         if response.status == Status.ANSWER:
             stored = collection.get(ids=[response.trace.hits[0].id])["documents"][0]
@@ -355,6 +358,7 @@ class Calibration:
     group: str  # "answerable", "unanswerable" or "off-book"
     best_distance: float | None
     top1_page_ok: bool | None = None  # answerable questions only
+    best_score: float | None = None  # the best re-ranker score of the top hits, when re-ranked
 
 
 def calibrate(
@@ -362,8 +366,10 @@ def calibrate(
     offbook: Sequence[tuple[str, str]],
     collection: chromadb.Collection,
     settings: Settings,
+    reranker: Scorer | None = None,
 ) -> list[Calibration]:
-    """The best (smallest) distance of each question. Raw search: no rules and no cutoff."""
+    """The best (smallest) distance of each question, and the best re-ranker score when there is
+    a re-ranker (then "top-1" means the top hit after re-ranking). No rules and no cutoff."""
     rows: list[Calibration] = []
     for original in questions:
         question = for_scope(original, settings.scope)
@@ -371,18 +377,48 @@ def calibrate(
             continue
         hits = search(collection, question.question, settings.top_k)
         best = hits[0].distance if hits else None
+        if reranker is not None and hits:
+            hits = rerank(reranker, question.question, hits)
+        score = hits[0].score if hits else None
         if question.category in ANSWER_CATEGORIES:
             ok = bool(hits) and hits[0].pdf_index + 1 in question.expected_pages
-            rows.append(Calibration(question.id, "answerable", best, ok))
+            rows.append(Calibration(question.id, "answerable", best, ok, score))
         else:
-            rows.append(Calibration(question.id, "unanswerable", best))
+            rows.append(Calibration(question.id, "unanswerable", best, None, score))
     for ident, text in offbook:
         hits = search(collection, text, settings.top_k)
-        rows.append(Calibration(ident, "off-book", hits[0].distance if hits else None))
+        best = hits[0].distance if hits else None
+        if reranker is not None and hits:
+            hits = rerank(reranker, text, hits)
+        rows.append(Calibration(ident, "off-book", best, None, hits[0].score if hits else None))
     return rows
 
 
-def format_calibration(rows: Sequence[Calibration], cutoff: float) -> str:
+def format_score_separation(rows: Sequence[Calibration], rerank_cutoff: float) -> str:
+    """The re-ranker score lines: do passing answers sit above every unanswerable question?"""
+    right = [r.best_score for r in rows if r.group == "answerable" and r.top1_page_ok]
+    others = [r.best_score for r in rows if r.group != "answerable" and r.best_score is not None]
+    lines = [
+        f"re-ranker score cutoff in use: {rerank_cutoff} (an answer needs a score at or above)"
+    ]
+    if not right or not others:
+        return "\n".join(lines)
+    low, high = min(s for s in right if s is not None), max(others)
+    lines.append(f"lowest score among answerable questions with the right top-1 page: {low:.2f}")
+    lines.append(f"highest score among unanswerable and off-book questions: {high:.2f}")
+    if high < low:
+        lines.append(
+            f"a score cutoff between {high:.2f} and {low:.2f} separates them "
+            f"(midpoint {(high + low) / 2:.2f})"
+        )
+    else:
+        lines.append("the score groups overlap: no score cutoff separates every question")
+    return "\n".join(lines)
+
+
+def format_calibration(
+    rows: Sequence[Calibration], cutoff: float, rerank_cutoff: float | None = None
+) -> str:
     lines = [f"current cutoff: {cutoff}", ""]
     for group in ("answerable", "unanswerable", "off-book"):
         chosen = sorted(
@@ -396,7 +432,8 @@ def format_calibration(rows: Sequence[Calibration], cutoff: float) -> str:
                 else ("  top-1 page right" if r.top1_page_ok else "  top-1 page WRONG")
             )
             shown = "none" if r.best_distance is None else f"{r.best_distance:.3f}"
-            lines.append(f"  {shown}  {r.label}{note}")
+            score = "" if r.best_score is None else f"  (score {r.best_score:.2f})"
+            lines.append(f"  {shown}  {r.label}{note}{score}")
         lines.append("")
     right = [r.best_distance for r in rows if r.group == "answerable" and r.top1_page_ok]
     wrong = [r.best_distance for r in rows if r.group == "answerable" and r.top1_page_ok is False]
@@ -419,12 +456,15 @@ def format_calibration(rows: Sequence[Calibration], cutoff: float) -> str:
             )
     if wrong:
         lines.append(f"answerable questions whose top-1 page is wrong: {len(wrong)}")
+    if rerank_cutoff is not None:
+        lines += ["", format_score_separation(rows, rerank_cutoff)]
     return "\n".join(lines)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Evaluate the assistant on the question file.")
     parser.add_argument("--calibrate", action="store_true", help="print best distances only")
+    parser.add_argument("--no-rerank", action="store_true", help="run Step A: cosine only")
     parser.add_argument("--questions", type=Path, default=QUESTIONS_PATH)
     parser.add_argument("--offbook", type=Path, default=OFFBOOK_PATH)
     args = parser.parse_args(argv)
@@ -449,16 +489,22 @@ def main(argv: Sequence[str] | None = None) -> int:
             "The index was not found or was built with different settings. Run: python -m app.index"
         )
         return 2
+    if args.no_rerank:
+        settings = dataclasses.replace(settings, rerank=False)
+    reranker = load_reranker(settings)
+    gate = "re-ranker score" if reranker else "cosine distance (Step A)"
     if args.calibrate:
+        rows = calibrate(questions, offbook, collection, settings, reranker)
         print(
-            format_calibration(calibrate(questions, offbook, collection, settings), settings.cutoff)
+            format_calibration(rows, settings.cutoff, settings.rerank_cutoff if reranker else None)
         )
         return 0
+    print(f"gate: {gate}")
     eval_settings = dataclasses.replace(
         settings, log_path=settings.log_path.with_name(EVAL_LOG_NAME)
     )
     results, skipped = run_eval(
-        questions, collection, eval_settings, load_cache(cache_path(settings))
+        questions, collection, eval_settings, load_cache(cache_path(settings)), reranker
     )
     summary = summarize(results, skipped)
     print(format_results(results))

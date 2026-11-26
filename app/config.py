@@ -69,6 +69,13 @@ class Settings:
     # false answers on the unanswerable questions. Their best distances start at 0.39 on both the
     # slice and the full book. Re-run `python -m app.eval --calibrate` if the index or questions change.
     cutoff: float = 0.38
+    # The local re-ranker (Task 11). When the model is present, its score replaces the distance as
+    # the "I don't know" gate. 1.75 is the midpoint between the highest score of an unanswerable
+    # question (1.32) and the lowest score of a passing answer (2.17) on the 2026-11-26 questions;
+    # `python -m app.eval --calibrate` shows the current numbers.
+    rerank: bool = True
+    rerank_model_dir: Path = DATA_DIR / "models" / "ms-marco-MiniLM-L-6-v2"
+    rerank_cutoff: float = 1.75
     cleanup_version: str = "1"  # raise it when the cleanup rules change
     embedder_name: str = "all-MiniLM-L6-v2"  # spike step 6
     chroma_batch_size: int = 500  # spike step 7: Chroma's limit is 5,461
@@ -78,7 +85,8 @@ class Settings:
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
-    """Settings with CLINIC_SCOPE, CLINIC_DEBUG and CLINIC_API_URL read from the environment."""
+    """Settings with CLINIC_SCOPE, CLINIC_DEBUG, CLINIC_RERANK (0 turns the re-ranker off) and
+    CLINIC_API_URL read from the environment."""
     env = os.environ if env is None else env
     scope = env.get("CLINIC_SCOPE", "slice")
     if scope not in SCOPES:
@@ -86,6 +94,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     return Settings(
         scope=scope,
         debug=env.get("CLINIC_DEBUG") == "1",
+        rerank=env.get("CLINIC_RERANK") != "0",
         api_url=env.get("CLINIC_API_URL") or Settings.api_url,
     )
 

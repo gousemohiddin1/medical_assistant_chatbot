@@ -162,3 +162,15 @@ def test_collection_name_has_scope_and_hash(settings: Settings) -> None:
 
 def test_excluded_ranges_constant_matches_the_design() -> None:
     assert EXCLUDED_RANGES == ((1, 62), (3674, 4114))
+
+
+def test_load_settings_turns_the_reranker_off_only_for_zero() -> None:
+    assert load_settings({}).rerank is True
+    assert load_settings({"CLINIC_RERANK": "1"}).rerank is True
+    assert load_settings({"CLINIC_RERANK": "0"}).rerank is False
+
+
+def test_the_rerank_settings_do_not_change_the_collection_name() -> None:
+    base = load_settings({})
+    other = dataclasses.replace(base, rerank=False, rerank_cutoff=9.0)
+    assert collection_name(base, "ab" * 32) == collection_name(other, "ab" * 32)

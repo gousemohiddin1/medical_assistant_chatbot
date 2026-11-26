@@ -1,5 +1,6 @@
 # Pinned from the Phase 1 spike environment (Python 3.13.7). Approved libraries:
-# fastapi, uvicorn, streamlit, httpx, pypdf, chromadb, pytest, ruff. The rest are their
+# fastapi, uvicorn, streamlit, httpx, pypdf, chromadb, pytest, ruff, and (Task 11, local
+# re-ranker) onnxruntime, tokenizers, huggingface_hub. The rest are their
 # dependencies. python-dotenv comes in only as a dependency: the app does not load .env in
 # Milestone 1. anthropic is not listed until Milestone 2.
 aiohappyeyeballs==2.7.1

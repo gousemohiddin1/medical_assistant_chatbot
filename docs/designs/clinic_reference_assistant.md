@@ -269,6 +269,10 @@ Each status has its own fixed message text, kept as constants in `policy.py`, an
 
 Each rule gets paired tests: one reference-style phrasing and one patient-style phrasing of the same topic, plus a list of legitimate lookups that use words such as "symptoms of" and "treatment of".
 
+### Re-ranker (added 2026-11-26, Task 11; author-approved)
+
+After the cosine search, a small local cross-encoder (`Xenova/ms-marco-MiniLM-L-6-v2`, run with onnxruntime, downloaded once with `python -m app.rerank --download`, SHA-256 checked, stored in git-ignored `data/models/`) scores each of the top 5 (question, chunk) pairs. The best score picks the chunk, and the answer needs a score of at least `rerank_cutoff` (1.75, the midpoint of the gap between the highest unanswerable score and the lowest passing answer); otherwise the answer is `no_answer`. When the model is missing or `CLINIC_RERANK=0`, the app runs Step A unchanged (cosine gate, `cutoff` 0.38) and the trace says `gate: cosine`. The model only scores; it writes no text, and the quote is still the stored chunk. No text leaves the machine. The re-ranker settings are not in the settings hash.
+
 ### Search, the cutoff and the settings hash
 
 `search.py` asks Chroma for the top 5 chunks by cosine distance (the metric is set when the collection is created). If the best distance is above the cutoff in `config.py`, the answer is `no_answer`.

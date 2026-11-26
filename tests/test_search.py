@@ -167,3 +167,25 @@ def test_within_cutoff_is_none_for_no_hits() -> None:
 
 def test_within_cutoff_only_looks_at_the_first_hit() -> None:
     assert within_cutoff([hit(0.9), hit(0.1)], 0.6) is None
+
+
+# --- within_score -----------------------------------------------------------------------
+
+
+def scored(score: float | None) -> Hit:
+    return dataclasses.replace(Hit("x", "t", "d", 0, "1", False, False, 0.9), score=score)
+
+
+def test_within_score_accepts_a_score_at_or_above_the_cutoff() -> None:
+    from app.search import within_score
+
+    assert within_score([scored(2.0)], 2.0) is not None
+    assert within_score([scored(1.99)], 2.0) is None
+    assert within_score([scored(5.0), scored(0.1)], 2.0).score == 5.0
+
+
+def test_within_score_needs_a_score_and_a_hit() -> None:
+    from app.search import within_score
+
+    assert within_score([scored(None)], 2.0) is None
+    assert within_score([], 2.0) is None

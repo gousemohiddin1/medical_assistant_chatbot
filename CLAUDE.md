@@ -11,14 +11,16 @@ decisions: concepts_brief.md.
 - Python 3.13, FastAPI backend, Streamlit UI, Chroma vector store
 - Milestone 1 is retrieval-only (Step A); Milestone 2 adds the Anthropic
   call (chunk-id selection), compared against Step A
-- Approved libs: fastapi, uvicorn, streamlit, httpx, pypdf, chromadb, pytest, ruff
+- Approved libs: fastapi, uvicorn, streamlit, httpx, pypdf, chromadb, pytest, ruff,
+  onnxruntime, tokenizers, huggingface_hub (local re-ranker; numpy comes with onnxruntime)
 
 ## Commands
 - Run API: uvicorn app.main:app --host 127.0.0.1 --port 8001
 - Run UI: streamlit run ui/streamlit_app.py
 - Test: pytest (pytest -m realpdf opens the real PDF)
 - Lint: ruff check . --fix && ruff format .
-- Index / eval: python -m app.index; python -m app.eval [--calibrate]
+- Index / eval: python -m app.index; python -m app.eval [--calibrate] [--no-rerank]
+- Re-ranker model (~91 MB, once): python -m app.rerank --download; CLINIC_RERANK=0 = off
 
 ## Structure
 - app/ backend, ui/ frontend, tests/, data/ Merck PDF (gitignored)
