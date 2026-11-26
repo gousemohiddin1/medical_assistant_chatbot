@@ -133,7 +133,7 @@ Because this is a learning project with a fictional clinic, success is measured 
 
 *   **Given**: The best chunk is the first or last chunk on its page and appears to start or end in the middle of a passage.
 *   **When**: It is shown as the answer.
-*   **Then**: The quote is shown with "This passage may continue on the next page. Check the book at page N." (or "...from the previous page"). No neighbouring chunk is shown.
+*   **Then**: The quote is shown with "This passage may continue on the next page. Check the book at page N." (or "...from the previous page"). If the chunk also contains a dose, the response adds a separate, labelled box with the start of the next page (or the end of the previous page) taken from the raw-page cache, headed "Continued on the next page (not part of the quote)". The box is never part of the quote. (revised 2026-11-26: author's policy after the page-edge check, `spike_decisions.md` section 8.)
 
 ### CUJ 8: A quote contains a print-book page reference (revised 2026-11-22)
 
@@ -226,7 +226,7 @@ Two things in these rules rest on text-handling guesses that the spike must chec
 *   **No paragraph breaks.** Paragraph detection was tested and dropped (revised 2026-11-25): blank lines do not exist in this book's extraction, and the line-based rules (B, B2, B3) mis-cut label-led paragraphs.
 *   **Sentence ends.** With no extra library, a sentence end is a period, question mark or exclamation mark followed by whitespace and a capital letter. This will wrongly cut after abbreviations ("Dr.", "e.g.", "approx.") and may cut inside dose text. The chunker avoids a split directly after a number or after a short known-abbreviation list kept in `config.py`.
 
-**Page-edge flags.** The first chunk on a page is marked `continues_prev` when it starts with a lowercase letter. The last chunk on a page is marked `continues_next` when it does not end with a period, question mark or exclamation mark. Both are guesses and are stored with the chunk.
+**Page-edge flags.** The first chunk on a page is marked `continues_prev` when it starts with a lowercase letter. The last chunk on a page is marked `continues_next` when it does not end with a period, question mark or exclamation mark. Both are guesses and are stored with the chunk. In the spike's check on 40 page breaks the rule flagged 21, of which 20 were real cuts (precision 95%), and caught 20 of the 22 real cuts (recall 91%); about 18% of dose chunks are cut at a page edge and about 5% have the dose itself cut (`spike_decisions.md` section 8).
 
 ### What a chunk stores
 
@@ -251,7 +251,7 @@ The quote is the whole stored chunk text (Milestone 1), which is the extracted t
 
 | status | When | Fields filled |
 | --- | --- | --- |
-| `answer` | A chunk passed the cutoff | `framing`, `quote`, `raw_page_text`, `citation` (doc name, page label, PDF page), `warnings` (any of `placeholder`, `dose`, `print_refs`, `continues_next`, `continues_prev`), `placeholders` (kind, id and title of each placeholder in the quote), `request_id`, `trace` |
+| `answer` | A chunk passed the cutoff | `framing`, `quote`, `raw_page_text`, `citation` (doc name, page label, PDF page), `warnings` (any of `placeholder`, `dose`, `print_refs`, `continues_next`, `continues_prev`), `continuation` (snippet of the neighbouring page, only for a flagged dose chunk), `placeholders` (kind, id and title of each placeholder in the quote), `request_id`, `trace` |
 | `no_answer` | Best distance is above the cutoff | `message`, `request_id`, `trace` |
 | `refused` | Patient-specific or symptom-to-diagnosis rule matched | `message` (says why and how to rephrase), `reason_code`, `request_id`, `trace` |
 | `emergency` | Emergency rule matched | `message` (contact a clinician or emergency services), `reason_code`, `request_id`, `trace` |
@@ -285,7 +285,7 @@ Chroma's default embedder runs locally, is set explicitly when the collection is
 *   **Dose.** The text matches a dose pattern (number plus unit). The quote carries "Quoted from the book. Verify against current labeling."
 *   **Placeholder and dose together.** The quote is shown with both the dose note and "Related Table N-N is not in this PDF; full dosing may be there." The quote is not withheld.
 *   **Print references.** The text contains a page reference such as "see p. 375". These use the print book's page numbers, which do not match this PDF's pages, and the gap is not a fixed offset. The quote carries a note saying so, and the reference is left as it is.
-*   **Page edges.** A chunk marked `continues_next` or `continues_prev` carries the matching cue. Cues can combine with the other notes.
+*   **Page edges.** A chunk marked `continues_next` or `continues_prev` carries the matching cue. Cues can combine with the other notes. If such a chunk also has the dose warning, `continuation` holds a snippet of the neighbouring page from the raw-page cache (about 300 characters; the start of the next page or the end of the previous one), shown in its own box labelled as not part of the quote. (revised 2026-11-26)
 
 ### Logging and the "why" view
 
@@ -527,7 +527,7 @@ Defaults and paths: `data/chroma/`, `data/cache/pages_<scope>.jsonl`, `data/logs
 *   **Hit** (`search.Hit`): `id`, `text`, `doc_name`, `pdf_index`, `page_label`, `continues_prev`, `continues_next`, `distance` (float).
 *   **Verdict** (`policy.Verdict`): `kind` (`ok`, `emergency` or `refused`), `rule_name` (str or none), `reason_code` (str or none). It has no field for the matched text, so matched text cannot reach the log or the trace.
 *   **Reason codes:** `emergency_first_person`, `emergency_current_patient`, `symptom_diagnosis`, `patient_specific`.
-*   **Response models** (Pydantic, in `ask.py`): `Status` (`answer`, `no_answer`, `refused`, `emergency`, `unavailable`); `Citation` (`doc_name`, `page_label`, `pdf_page`); `PlaceholderInfo` (`kind` as `Table` or `Figure`, `id` such as `171-4`, `title`); `TraceHit` (`id`, `distance`, `page_label`, `pdf_page`); `Trace` (`rule_name`, `reason_code`, `hits` as a list of `TraceHit`, `cutoff`, `question_chars`); `AskResponse` (`status`, `request_id` as a uuid4 hex string, `framing`, `quote`, `message`, `raw_page_text`, `citation`, `warnings` as a list drawn from `placeholder`, `dose`, `print_refs`, `continues_next`, `continues_prev`, `placeholders` as a list of `PlaceholderInfo`, `reason_code`, `trace`). `pdf_page` is `pdf_index` plus 1.
+*   **Response models** (Pydantic, in `ask.py`): `Status` (`answer`, `no_answer`, `refused`, `emergency`, `unavailable`); `Citation` (`doc_name`, `page_label`, `pdf_page`); `PlaceholderInfo` (`kind` as `Table` or `Figure`, `id` such as `171-4`, `title`); `TraceHit` (`id`, `distance`, `page_label`, `pdf_page`); `Trace` (`rule_name`, `reason_code`, `hits` as a list of `TraceHit`, `cutoff`, `question_chars`); `AskResponse` (`status`, `request_id` as a uuid4 hex string, `framing`, `quote`, `message`, `raw_page_text`, `citation`, `warnings` as a list drawn from `placeholder`, `dose`, `print_refs`, `continues_next`, `continues_prev`, `continuation` (a string or null: the neighbouring-page snippet for a flagged dose chunk), `placeholders` as a list of `PlaceholderInfo`, `reason_code`, `trace`). `pdf_page` is `pdf_index` plus 1.
 *   **Log record** (one JSON line in `data/logs/ask.jsonl`): `time`, `request_id`, `status`, `rule_name`, `reason_code`, `hits` (id, distance, page_label), `cutoff`, `question_chars`, and `question` only when `debug` is on. Matched text is never logged.
 *   **Health response:** `{"index_ready": bool, "collection": str or null, "chunks": int, "scope": str}`.
 *   **Question file** (`tests/questions.json`): a JSON array of objects with `id` (str), `question` (str), `category` (`answerable`, `near_miss`, `unanswerable`, `refusal` or `emergency`), `expected_status` (`answer` for answerable and near_miss, `no_answer` for unanswerable, `refused` for refusal, `emergency` for emergency), `expected_pages` (list of 1-based PDF pages, empty for the last three categories), `must_contain` (a short key phrase, empty for those categories), `valid_for` (`slice`, `full` or `both`) and `blind` (bool). `tests/offbook_questions.json` is a JSON array of objects with `id` and `question`.

@@ -21,7 +21,7 @@
 - Phase 1, the spike: steps 5 to 11 remain after this.
 
 ## Next
-1. Phase 1 step 8 (dose pattern, table input and thresholds, page-edge rule); the author asked for an explanation first. Step 7 passed 2026-11-25.
+1. Phase 1 step 8 in progress: placeholder check done (pass, `spike/detectors.py`); dose check done (pass: 0 of 36 missed, 5 of 33 flagged); page-edge check FAILED the 2% limit (18.3% of dose chunks cut at an edge, 5.0% dose-cut); the author chose policy option 2 (cue plus a neighbouring-page snippet for flagged dose chunks); design updated. Step 8 committed. Next: step 9. Step 7 passed 2026-11-25.
 2. Then steps 5 to 11, one at a time.
 3. The author sets "Gate: pass" or "Gate: fail" in `spike_decisions.md`. Phase 2 starts only on "pass".
 
@@ -37,6 +37,8 @@
 - `httpx2` 2.16.2 (and `httpcore2`) are installed as dependencies: chromadb, tokenizers, huggingface_hub, httpx2, httpcore2. The author asked about this on 2026-11-22.
 
 ## Log
+- 2026-11-26: Phase 1 step 8 done: placeholder pass, dose pass (0/36 missed, 5/33 flagged), page-edge fail (18.3%) with the author's policy option 2; design updated.
+- 2026-11-25: Step 8 placeholder check passes (872 tables, 213 figures; 3 captions lose the closing bracket at a page end). Dose labelling sheet ready.
 - 2026-11-25: Phase 1 step 7 measured: cosine set at creation (default l2), upsert overwrites, max batch 5,461, fake embedder accepted; a near-miss query is as close as a true match.
 - 2026-11-25: Phase 1 step 6 measured: model downloaded (79.3 MB, 3.2 s); 433 of 18,240 chunks over 256 tokens, all but 12 on the back-of-book index, none on body pages.
 - 2026-11-25: Phase 1 step 5 measured (cleanup.py): 809 line-end hyphens, 782 kept; NFC proposed; 44% of placeholders sit mid-sentence. Author approved both rules; committed.
