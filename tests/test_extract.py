@@ -21,6 +21,7 @@ from app.extract import (
     join_lines,
     join_placeholders,
     load_cache,
+    page_count,
     page_edge_flags,
     page_label,
     page_lines,
@@ -365,3 +366,7 @@ def test_load_cache_reads_text_by_index(tmp_path: Path) -> None:
 
 def test_load_cache_of_a_missing_file_is_empty(tmp_path: Path) -> None:
     assert load_cache(tmp_path / "nothing.jsonl") == {}
+
+
+def test_page_count_counts_the_pages(tmp_path: Path) -> None:
+    assert page_count(blank_pdf(tmp_path, labelled=False)) == 4

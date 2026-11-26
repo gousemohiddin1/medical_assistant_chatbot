@@ -102,6 +102,11 @@ def page_label(reader: PdfReader, index: int) -> str:
     return reader.page_labels[index]
 
 
+def page_count(pdf_path: Path) -> int:
+    """The number of pages in the PDF."""
+    return len(PdfReader(pdf_path).pages)
+
+
 def read_pages(pdf_path: Path, indexes: Iterable[int]) -> Iterator[Page]:
     """Yield a Page for each index. A page that raises comes back failed, with empty text."""
     reader = PdfReader(pdf_path)
