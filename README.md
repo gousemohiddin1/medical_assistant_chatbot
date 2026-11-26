@@ -43,4 +43,12 @@ The other settings (chunk sizes, excluded pages, slice ranges) live in `app/conf
 | Build the index | `python -m app.index` |
 | Evaluate | `python -m app.eval [--calibrate]` |
 
-The API, UI, index and eval commands are added by later tasks.
+Start the API first, then the UI. After a new index is built, restart the API: it reads the index once at startup.
+
+If port 8000 is already in use on your machine, start the API on another port and tell the UI where it is:
+
+```bash
+uvicorn app.main:app --host 127.0.0.1 --port 8001
+export CLINIC_API_URL=http://127.0.0.1:8001
+streamlit run ui/streamlit_app.py
+```

@@ -1,0 +1,180 @@
+"""The page. Run: streamlit run ui/streamlit_app.py
+
+It talks to the API over HTTP and never imports from the `app` package. The API address
+comes from the environment variable CLINIC_API_URL (default http://127.0.0.1:8000). The Streamlit
+calls run only inside `main()`, so the helper functions can be tested without a browser.
+"""
+
+import html
+import os
+
+import httpx
+import streamlit as st
+
+API_URL = os.environ.get("CLINIC_API_URL") or "http://127.0.0.1:8000"
+QUESTION_MAX_CHARS = 1000  # the API's limit; a test checks it against the settings
+NOT_MEDICAL_ADVICE = (
+    "Not medical advice. This is a reference lookup for staff. It does not replace a clinician."
+)
+START_API = "uvicorn app.main:app --host 127.0.0.1 --port 8000"
+API_DOWN = f"The API is not running. Start it with: {START_API}"
+BAD_QUESTION = f"Type a question of up to {QUESTION_MAX_CHARS} characters."
+EMPTY_QUESTION = "Type a question first."
+REQUEST_TIMEOUT = 60  # the first question loads the embedding model
+HEALTH_TIMEOUT = 5
+
+BOX_FOR_STATUS = {
+    "answer": "success",
+    "no_answer": "info",
+    "refused": "warning",
+    "emergency": "error",
+    "unavailable": "error",
+}
+
+
+def box_kind(status: str) -> str:
+    """Which kind of box shows a status: success, info, warning or error."""
+    return BOX_FOR_STATUS.get(status, "error")
+
+
+def where_line(citation: dict) -> str:
+    """ "eBook p. 12 (PDF 22)", or "PDF 22" when the page has no label."""
+    label, page = citation.get("page_label", ""), citation["pdf_page"]
+    return f"eBook p. {label} (PDF {page})" if label else f"PDF {page}"
+
+
+def continuation_label(warnings: list[str]) -> str:
+    """The heading of the neighbouring-page box. It is never part of the quote."""
+    if "continues_next" in warnings:
+        return "Continued on the next page (not part of the quote)"
+    return "From the end of the previous page (not part of the quote)"
+
+
+def notice_lines(response: dict) -> list[str]:
+    """The lines shown as warnings: the notes of an answer, or the message of any other status."""
+    if response["status"] == "answer":
+        return list(response.get("notes", []))
+    return [response["message"]] if response.get("message") else []
+
+
+def trace_rows(trace: dict) -> list[dict]:
+    """One row per hit for the "Why" table."""
+    return [
+        {
+            "chunk": hit["id"],
+            "distance": round(hit["distance"], 3),
+            "page": where_line({"page_label": hit["page_label"], "pdf_page": hit["pdf_page"]}),
+            "within cutoff": hit["distance"] <= trace["cutoff"],
+        }
+        for hit in trace["hits"]
+    ]
+
+
+def why_summary(response: dict) -> list[str]:
+    """Plain lines for the "Why" panel, apart from the hits table."""
+    trace = response["trace"]
+    lines = [f"Result: {response['status']}"]
+    if trace.get("rule_name"):
+        lines.append(f"Rule that fired: {trace['rule_name']} ({trace.get('reason_code')})")
+    lines.append(
+        f"Cutoff: {trace['cutoff']}; question length: {trace['question_chars']} characters"
+    )
+    if not trace["hits"]:
+        lines.append("No search was run." if response["status"] != "no_answer" else "No hits.")
+    return lines
+
+
+def check_health(api_url: str = API_URL) -> tuple[dict | None, str | None]:
+    """The /health reply, or an error message when the API cannot be reached."""
+    try:
+        reply = httpx.get(f"{api_url}/health", timeout=HEALTH_TIMEOUT)
+        reply.raise_for_status()
+    except httpx.HTTPError:
+        return None, API_DOWN
+    return reply.json(), None
+
+
+def ask_api(question: str, api_url: str = API_URL) -> tuple[dict | None, str | None]:
+    """Send a question. Returns (response, None) or (None, a message to show)."""
+    if not question.strip():
+        return None, EMPTY_QUESTION
+    try:
+        reply = httpx.post(f"{api_url}/ask", json={"question": question}, timeout=REQUEST_TIMEOUT)
+    except httpx.HTTPError:
+        return None, API_DOWN
+    if reply.status_code == 422:
+        return None, BAD_QUESTION
+    if reply.status_code != 200:
+        return None, f"The API returned an error (code {reply.status_code})."
+    return reply.json(), None
+
+
+def quote_block(text: str) -> None:
+    """Show text exactly as stored. It is escaped, so characters such as * and _ stay as they are."""
+    st.html(f"<blockquote>{html.escape(text)}</blockquote>")
+
+
+def show_answer(response: dict) -> None:
+    with st.container(border=True):
+        st.markdown(f"**{response['framing']}**")
+        quote_block(response["quote"])
+        st.caption(
+            f"Citation: {response['citation']['doc_name']}, {where_line(response['citation'])}"
+        )
+        for note in notice_lines(response):
+            st.warning(note)
+        if response.get("continuation"):
+            with st.container(border=True):
+                st.caption(continuation_label(response["warnings"]))
+                quote_block(response["continuation"])
+        st.caption(NOT_MEDICAL_ADVICE)
+    if response.get("raw_page_text"):
+        with st.expander("Show raw page text"):
+            st.text(response["raw_page_text"])
+
+
+def show_response(response: dict) -> None:
+    """One box type per status, then the "Why" panel."""
+    kind = box_kind(response["status"])
+    if response["status"] == "answer":
+        show_answer(response)
+    else:
+        for line in notice_lines(response):
+            getattr(st, kind)(line)
+    with st.expander("Why this result"):
+        for line in why_summary(response):
+            st.write(line)
+        rows = trace_rows(response["trace"])
+        if rows:
+            st.table(rows)
+
+
+def main() -> None:
+    st.set_page_config(page_title="Clinic Reference Assistant")
+    st.title("Clinic Reference Assistant")
+    st.caption("Ask what the reference book says. You get a quote and its page.")
+    health, error = check_health()
+    if error:
+        st.error(error)
+    elif not health["index_ready"]:
+        st.warning(
+            "The index is not ready. Build it with python -m app.index, then restart the API."
+        )
+    with st.form("ask"):
+        question = st.text_input("Question", max_chars=QUESTION_MAX_CHARS)
+        submitted = st.form_submit_button("Ask")
+    if submitted:
+        response, problem = ask_api(question)
+        if problem:
+            if problem == EMPTY_QUESTION:
+                st.info(problem)
+            else:
+                st.error(problem)
+        else:
+            show_response(response)
+    st.divider()
+    st.caption(NOT_MEDICAL_ADVICE)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,288 @@
+from pathlib import Path
+
+import httpx
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from app import policy
+from app.config import Settings
+from ui import streamlit_app as ui
+
+SCRIPT = str(Path(__file__).resolve().parent.parent / "ui" / "streamlit_app.py")
+
+TRACE = {
+    "rule_name": None,
+    "reason_code": None,
+    "hits": [
+        {"id": "c1", "distance": 0.31234, "page_label": "5", "pdf_page": 15},
+        {"id": "c2", "distance": 0.6, "page_label": "", "pdf_page": 40},
+    ],
+    "cutoff": 0.5,
+    "question_chars": 22,
+}
+
+
+def answer(**changes) -> dict:
+    base = {
+        "status": "answer",
+        "framing": "From Test Book, eBook p. 5 (PDF 15):",
+        "quote": "Give 5 mg * daily & rest.",
+        "message": None,
+        "citation": {"doc_name": "Test Book", "page_label": "5", "pdf_page": 15},
+        "warnings": ["dose"],
+        "notes": ["Quoted from the book. Verify against current labeling."],
+        "continuation": None,
+        "raw_page_text": "The raw page text.",
+        "trace": TRACE,
+    }
+    base.update(changes)
+    return base
+
+
+def other(status: str, message: str = "A fixed message.", **changes) -> dict:
+    base = {"status": status, "message": message, "trace": {**TRACE, "hits": []}, "notes": []}
+    base.update(changes)
+    return base
+
+
+class FakeReply:
+    def __init__(self, status_code: int = 200, body: dict | None = None) -> None:
+        self.status_code = status_code
+        self._body = body or {}
+
+    def json(self) -> dict:
+        return self._body
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise httpx.HTTPStatusError("bad", request=None, response=None)  # type: ignore[arg-type]
+
+
+# --- constants and helpers --------------------------------------------------------------
+
+
+def test_the_footer_text_and_the_limit_match_the_app(settings: Settings) -> None:
+    assert ui.NOT_MEDICAL_ADVICE == policy.NOT_MEDICAL_ADVICE
+    assert ui.QUESTION_MAX_CHARS == settings.question_max_chars
+
+
+def test_the_ui_does_not_import_the_app_package() -> None:
+    source = Path(SCRIPT).read_text()
+    assert "from app" not in source and "import app" not in source
+
+
+@pytest.mark.parametrize(
+    ("status", "kind"),
+    [
+        ("answer", "success"),
+        ("no_answer", "info"),
+        ("refused", "warning"),
+        ("emergency", "error"),
+        ("unavailable", "error"),
+        ("something_new", "error"),
+    ],
+)
+def test_box_kind_for_each_status(status: str, kind: str) -> None:
+    assert ui.box_kind(status) == kind
+
+
+def test_no_answer_refusal_and_emergency_use_different_boxes() -> None:
+    kinds = {ui.box_kind(s) for s in ("no_answer", "refused", "emergency")}
+    assert len(kinds) == 3
+
+
+def test_where_line_with_and_without_a_label() -> None:
+    assert ui.where_line({"page_label": "12", "pdf_page": 22}) == "eBook p. 12 (PDF 22)"
+    assert ui.where_line({"page_label": "", "pdf_page": 22}) == "PDF 22"
+    assert ui.where_line({"pdf_page": 22}) == "PDF 22"
+
+
+def test_continuation_label_names_the_direction() -> None:
+    assert "next page" in ui.continuation_label(["dose", "continues_next"])
+    assert "previous page" in ui.continuation_label(["dose", "continues_prev"])
+    for label in (ui.continuation_label(["continues_next"]), ui.continuation_label([])):
+        assert "not part of the quote" in label
+
+
+def test_notice_lines_are_the_notes_for_an_answer_and_the_message_otherwise() -> None:
+    assert ui.notice_lines(answer()) == ["Quoted from the book. Verify against current labeling."]
+    assert ui.notice_lines(other("refused", "No.")) == ["No."]
+    assert ui.notice_lines(other("no_answer", message=None)) == []
+
+
+def test_trace_rows_show_distance_page_and_the_cutoff_test() -> None:
+    rows = ui.trace_rows(TRACE)
+    assert rows[0] == {
+        "chunk": "c1",
+        "distance": 0.312,
+        "page": "eBook p. 5 (PDF 15)",
+        "within cutoff": True,
+    }
+    assert rows[1]["page"] == "PDF 40" and rows[1]["within cutoff"] is False
+
+
+def test_why_summary_names_the_rule_and_the_cutoff() -> None:
+    fired = other(
+        "refused", trace={**TRACE, "hits": [], "rule_name": "r3", "reason_code": "patient_specific"}
+    )
+    lines = ui.why_summary(fired)
+    assert "Result: refused" in lines
+    assert "Rule that fired: r3 (patient_specific)" in lines
+    assert any("Cutoff: 0.5" in line for line in lines) and "No search was run." in lines
+    assert "No hits." in ui.why_summary(other("no_answer"))
+
+
+# --- talking to the API -----------------------------------------------------------------
+
+
+def test_ask_api_returns_the_response(monkeypatch) -> None:
+    sent = {}
+
+    def post(url, json, timeout):
+        sent.update(url=url, json=json)
+        return FakeReply(200, answer())
+
+    monkeypatch.setattr(httpx, "post", post)
+    response, problem = ui.ask_api("What is it?", "http://api")
+    assert problem is None and response["status"] == "answer"
+    assert sent == {"url": "http://api/ask", "json": {"question": "What is it?"}}
+
+
+def test_ask_api_does_not_send_an_empty_question(monkeypatch) -> None:
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: pytest.fail("must not send"))
+    assert ui.ask_api("   ") == (None, ui.EMPTY_QUESTION)
+
+
+def test_ask_api_explains_a_422(monkeypatch) -> None:
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: FakeReply(422))
+    assert ui.ask_api("x") == (None, ui.BAD_QUESTION)
+    assert "1000" in ui.BAD_QUESTION
+
+
+def test_ask_api_reports_another_error_code(monkeypatch) -> None:
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: FakeReply(500))
+    assert ui.ask_api("x") == (None, "The API returned an error (code 500).")
+
+
+def test_ask_api_says_how_to_start_the_api_when_it_is_down(monkeypatch) -> None:
+    def refuse(*args, **kwargs):
+        raise httpx.ConnectError("refused")
+
+    monkeypatch.setattr(httpx, "post", refuse)
+    response, problem = ui.ask_api("x")
+    assert response is None and "uvicorn app.main:app" in problem
+
+
+def test_check_health_reads_the_reply_or_reports_the_api_down(monkeypatch) -> None:
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: FakeReply(200, {"index_ready": True}))
+    assert ui.check_health("http://api") == ({"index_ready": True}, None)
+
+    def refuse(*args, **kwargs):
+        raise httpx.ConnectError("refused")
+
+    monkeypatch.setattr(httpx, "get", refuse)
+    assert ui.check_health("http://api") == (None, ui.API_DOWN)
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: FakeReply(500))
+    assert ui.check_health("http://api") == (None, ui.API_DOWN)
+
+
+# --- the page, run with Streamlit's test runner and a fake API --------------------------
+
+
+def fake_api(
+    monkeypatch, health: dict | None, reply: dict | None = None, status: int = 200
+) -> None:
+    def get(*args, **kwargs):
+        if health is None:
+            raise httpx.ConnectError("refused")
+        return FakeReply(200, health)
+
+    monkeypatch.setattr(httpx, "get", get)
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: FakeReply(status, reply))
+
+
+READY = {"index_ready": True, "collection": "c", "chunks": 5, "scope": "slice"}
+
+
+def page() -> AppTest:
+    return AppTest.from_file(SCRIPT, default_timeout=10).run()
+
+
+def texts(elements) -> list[str]:
+    return [e.value for e in elements]
+
+
+def test_the_page_shows_the_form_and_the_footer(monkeypatch) -> None:
+    fake_api(monkeypatch, READY)
+    at = page()
+    assert not at.exception and at.title[0].value == "Clinic Reference Assistant"
+    assert at.text_input[0].label == "Question" and at.button[0].label == "Ask"
+    assert ui.NOT_MEDICAL_ADVICE in texts(at.caption)
+    assert not at.error and not at.warning
+
+
+def test_the_page_says_when_the_api_is_not_running_and_keeps_the_form(monkeypatch) -> None:
+    fake_api(monkeypatch, None)
+    at = page()
+    assert ui.API_DOWN in texts(at.error) and at.text_input and at.button
+
+
+def test_the_page_warns_when_the_index_is_not_ready(monkeypatch) -> None:
+    fake_api(monkeypatch, {**READY, "index_ready": False})
+    assert any("not ready" in w for w in texts(page().warning))
+
+
+def ask(at: AppTest, question: str) -> AppTest:
+    at.text_input[0].input(question)
+    return at.button[0].click().run()
+
+
+def test_an_empty_submit_shows_a_hint_and_sends_nothing(monkeypatch) -> None:
+    fake_api(monkeypatch, READY)
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: pytest.fail("must not send"))
+    at = ask(page(), "   ")
+    assert ui.EMPTY_QUESTION in texts(at.info)
+
+
+def test_an_answer_shows_the_framing_the_notes_the_raw_text_and_the_why_panel(monkeypatch) -> None:
+    fake_api(
+        monkeypatch,
+        READY,
+        answer(continuation="Next page text.", warnings=["dose", "continues_next"]),
+    )
+    at = ask(page(), "What is the dose?")
+    assert not at.exception
+    assert "**From Test Book, eBook p. 5 (PDF 15):**" in texts(at.markdown)
+    assert "Quoted from the book. Verify against current labeling." in texts(at.warning)
+    assert "Citation: Test Book, eBook p. 5 (PDF 15)" in texts(at.caption)
+    assert "Continued on the next page (not part of the quote)" in texts(at.caption)
+    labels = [e.label for e in at.expander]
+    assert "Show raw page text" in labels and "Why this result" in labels
+    assert at.caption[-1].value == ui.NOT_MEDICAL_ADVICE
+
+
+def test_each_other_status_shows_its_own_box(monkeypatch) -> None:
+    cases = {
+        "no_answer": lambda at: at.info,
+        "refused": lambda at: at.warning,
+        "emergency": lambda at: at.error,
+        "unavailable": lambda at: at.error,
+    }
+    for status, box in cases.items():
+        fake_api(monkeypatch, READY, other(status, f"message for {status}"))
+        at = ask(page(), "A question")
+        assert f"message for {status}" in texts(box(at)), status
+        assert "Why this result" in [e.label for e in at.expander]
+        assert at.caption[-1].value == ui.NOT_MEDICAL_ADVICE
+
+
+def test_an_emergency_shows_no_quote_block(monkeypatch) -> None:
+    fake_api(monkeypatch, READY, other("emergency", "Contact a clinician now."))
+    at = ask(page(), "He is not breathing")
+    assert not any("Citation:" in c for c in texts(at.caption))
+
+
+def test_a_422_from_the_api_shows_the_length_message(monkeypatch) -> None:
+    fake_api(monkeypatch, READY, {}, status=422)
+    at = ask(page(), "something")
+    assert ui.BAD_QUESTION in texts(at.error)

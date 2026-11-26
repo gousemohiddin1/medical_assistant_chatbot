@@ -15,12 +15,13 @@
 - **Phase 1, step 1 (Environment): done.** Python 3.13.7 in `.venv/`; pypdf 7.1.1, chromadb 1.5.9, onnxruntime 1.32.0, fastapi, uvicorn, streamlit, httpx, pytest and ruff installed and importing. `.gitignore` and `spike/env_check.py` created. CLAUDE.md and the design now say Python 3.13.
 
 ## In progress
-- **Policy fix (author's choice: moderate widening): done, not committed.** `app/policy.py` patterns widened and `tests/test_policy.py` extended (112 tests: the 506-question reference set must stay ok, the wider emergency and refusal rows, the documented over-triggers); 367 tests pass, `ruff` clean. **Eval on the 30 questions, before and after:** rule misses 7 to 0 (refusal 6 of 6, emergency 5 of 5); false refusals 0 and false emergencies 0 both times; 0 of 506 generated reference questions caught by a rule before and after. Unchanged: 6 false answers (a cutoff matter, Task 11), top-1 4 of 5. Known over-triggers are recorded in the design (present-tense lookups get the emergency reply; "should I give X" is refused).
-  - Task 7 is still open: the author's ~20 answerable questions are pending (they change the calibration and the pass rate). The wider rules should be re-checked against them when they arrive (the eval's false-refusal count).
-  - Next: Task 9 (API and UI).
+- **Phase 2, Task 9 (API and UI): done and committed.** `app/main.py` (`create_app`, `open_index`, `Health`, `POST /ask`, `GET /health`), `ui/streamlit_app.py` (+ `ui/__init__.py`), `tests/test_main.py` (22 tests), `tests/test_ui.py` (28 tests, including Streamlit's test runner against a fake API); 417 tests pass, `ruff` clean. **Real check on the slice index (API on port 8765):** lookup, no answer, refusal, emergency, a placeholder-with-dose chunk (both notes plus the print-reference note) and a page-edge dose chunk (cue note plus the neighbouring-page box) all return the right status and notes; too-long and blank questions get 422; `/health` reports 977 chunks. Streamlit starts headless (health ok). The author still needs to look at the page in a browser (the visual part of the exit check).
+  - **Port 8000 is taken on the author's machine** by another project (`fde/undercover`, `uvicorn backend.main:app`). The design's default start command will fail to bind. README now says how to use another port (`--port 8001` and `CLINIC_API_URL`). Open question for the author: keep the design's port 8000 as the default, or change the default.
+  - Author's decisions (2026-11-26): footer note on every page and in answer boxes, constant in the UI with a test; empty input hint, 422 message, API-down message keeps the form.
+  - Open: the author's ~20 answerable questions (Task 7); then Task 10 (cutoff calibration and the full book).
 
 ## Next
-0. **How to resume:** the policy fix is committed. Explain Task 9 (API and UI: `app/main.py`, `ui/streamlit_app.py`, `tests/test_main.py`, `tests/test_ui.py`) to the author before starting it. The author's ~20 answerable questions are still pending (Task 7): write them unchanged into `tests/questions.json` when they arrive and re-run `python -m app.eval`.
+0. **How to resume:** Task 9 is committed. The author's answer on the port 8000 default and the browser check are still open (port 8000 is used by another project on this machine; README shows how to use another port). Explain Task 10 (tuning and the full book) before starting it. The author's ~20 answerable questions are still pending (Task 7).
 1. Finish Task 7 (the author's answerable questions).
 2. Policy fix, then Tasks 9 to 12 (API and UI, cutoff calibration, full-book run) in the design's order (index, search, policy, ask, question file, eval, API and UI, full-book run).
 
@@ -31,9 +32,10 @@
 - Python 3.13 (3.12 is not installed; the author chose 3.13).
 - `httpx2` and `httpcore2` are installed as dependencies of chromadb and related packages.
 - Spike scripts live in `spike/` and are exempt from the "test for every new function" rule. `ruff format` at line length 100 reformatted them (formatting only).
-- Git: branch `main`, local identity for this repo only. Task 1 is committed (36e5687). Task 2 is committed (d0ebde6). Task 3 is committed (b3f8a8e). Task 4 is committed (1adae10). Task 5 is committed (c31c8b3). Task 6 is committed (b328fc5). Task 7's scaffolding and the first 30 questions are committed (f5c50a7). Task 8 is committed (d713980). The policy fix is committed.
+- Git: branch `main`, local identity for this repo only. Task 1 is committed (36e5687). Task 2 is committed (d0ebde6). Task 3 is committed (b3f8a8e). Task 4 is committed (1adae10). Task 5 is committed (c31c8b3). Task 6 is committed (b328fc5). Task 7's scaffolding and the first 30 questions are committed (f5c50a7). Task 8 is committed (d713980). The policy fix is committed (c6c7690). Task 9 is committed.
 
 ## Log
+- 2026-11-26: Phase 2 Task 9 done: API and UI, 50 tests; all six response types checked on the real slice index. Port 8000 is used by another project on this machine.
 - 2026-11-26: Policy fix: rule misses 7 to 0 on the author's rows; 0 of 506 reference questions flagged before and after.
 - 2026-11-26: Phase 2 Task 8 done: eval.py, 52 tests; baseline on 30 questions: 6 false answers, 7 rule misses, top-1 4 of 5.
 - 2026-11-26: Task 7: blind answer keys filled by the author; full_pages approved; policy fix scheduled after Task 8.
