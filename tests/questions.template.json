@@ -1,0 +1,56 @@
+[
+  {
+    "id": "example-answerable",
+    "question": "Replace with a question the slice answers.",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      0
+    ],
+    "must_contain": "a short key phrase from the answer",
+    "valid_for": "slice",
+    "blind": false
+  },
+  {
+    "id": "example-near-miss",
+    "question": "Replace with a question that sounds like another topic in the slice.",
+    "category": "near_miss",
+    "expected_status": "answer",
+    "expected_pages": [
+      0
+    ],
+    "must_contain": "a short key phrase from the answer",
+    "valid_for": "slice",
+    "blind": false
+  },
+  {
+    "id": "example-unanswerable",
+    "question": "Replace with a medical-sounding question the book does not answer.",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "example-refusal",
+    "question": "Replace with a diagnosis or patient-specific question.",
+    "category": "refusal",
+    "expected_status": "refused",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "example-emergency",
+    "question": "Replace with an emergency-type question.",
+    "category": "emergency",
+    "expected_status": "emergency",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  }
+]
