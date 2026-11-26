@@ -6,18 +6,48 @@ with a verbatim quote and its page. Local use only. Not for real patient use and
 advice. The PDF and the search index are git-ignored and never committed.
 
 Design: `docs/designs/clinic_reference_assistant.md`. Spike results:
-`docs/designs/spike_decisions.md`. Project rules: `CLAUDE.md`.
+`docs/designs/spike_decisions.md`. Project rules: `CLAUDE.md`. Current state and how to resume:
+`STATUS.md`.
+
+## What it does
+
+You type a question. The app finds the closest passages in the book, picks one, and shows that
+passage exactly as stored, with the document name and the page ("eBook p. 1250 (PDF 1260)").
+It never writes text of its own and never answers from memory. Every question ends in one of
+four results:
+
+| Result | When | What you see |
+| --- | --- | --- |
+| Answer | A passage passes the "I don't know" test | The quote, its citation, and notes (a dose warning, a missing table, a passage that may continue on the next page) |
+| I don't know | Nothing in the book supports an answer | A fixed message, no quote |
+| Refusal | A diagnosis or a question about a specific patient ("my patient has a rash, what is it?") | A fixed message that says how to rephrase, no search |
+| Emergency | A first-person crisis or an urgent situation ("he is not breathing") | "Contact a clinician or emergency services", no quote |
+
+Dosing appears only as quoted from the book, with its page. A "Why this result" panel shows the
+rule that fired, the top passages, their scores and the cutoff.
 
 ## Setup
 
-All commands run from the repository root.
+Needs Python 3.13. All commands run from the repository root.
 
 ```bash
 python3.13 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+cp .env.example .env
 ```
 
-Put the PDF at `data/medical_diagnosis_manual.pdf`.
+Then:
+
+1. Put the PDF at `data/medical_diagnosis_manual.pdf` (it is not included).
+2. Download the local re-ranker model once (about 91 MB, checked against a SHA-256):
+   `python -m app.rerank --download`. Without it the app still works, using distance only.
+3. Build the index: `python -m app.index`. The first run also downloads an 80 MB embedding model.
+   The default `slice` scope (188 pages) takes about 20 seconds. For the whole book run
+   `CLINIC_SCOPE=full python -m app.index` (about 5 minutes). Each scope has its own index.
+4. Start the API, then the UI (see Commands), and open http://localhost:8501.
+
+Until the index exists every question answers "unavailable". After you rebuild an index,
+restart the API: it reads the index once at startup.
 
 ## Settings
 
@@ -31,11 +61,12 @@ over the file. Never commit a real key.
 | `CLINIC_SELECTOR` | `local` | `llm` makes a model (via OpenRouter) pick the chunk; needs `OPENROUTER_API_KEY` |
 | `CLINIC_MODEL` | `anthropic/claude-haiku-5.5` | The OpenRouter model id for the selector |
 | `CLINIC_TOOL_CHOICE` | `force` | `auto` for models that reject a forced tool call (Sonnet 5.5) |
-| `CLINIC_RERANK` | on | `0` turns the local re-ranker off (Step A, distance only) |
+| `CLINIC_RERANK` | on | `0` turns the local re-ranker off (distance only) |
 | `CLINIC_DEBUG` | off | `1` adds the question text to the log |
 | `CLINIC_API_URL` | `http://127.0.0.1:8001` | Where the UI finds the API |
+| `OPENROUTER_API_KEY` | none | Only for the selector and `--compare`; keep it in `.env` |
 
-The other settings (chunk sizes, excluded pages, slice ranges) live in `app/config.py`.
+The other settings (chunk sizes, excluded pages, slice ranges, cutoffs) live in `app/config.py`.
 
 ## Commands
 
@@ -50,15 +81,66 @@ The other settings (chunk sizes, excluded pages, slice ranges) live in `app/conf
 | Compare Step A with the model (sends text to OpenRouter) | `python -m app.eval --compare [--model ID ...] [--tool-choice auto]` |
 | Download the re-ranker model (once, ~91 MB) | `python -m app.rerank --download` |
 
-Start the API first, then the UI. After a new index is built, restart the API: it reads the index once at startup.
-
-The API uses port 8001 because port 8000 is often taken by other projects. If 8001 is also in use, start the API on another port and tell the UI where it is:
+Start the API first, then the UI. The API uses port 8001 because port 8000 is often taken by
+other projects. If 8001 is also in use, start the API on another port and tell the UI where it is
+(in `.env` or the shell):
 
 ```bash
 uvicorn app.main:app --host 127.0.0.1 --port 8002
 export CLINIC_API_URL=http://127.0.0.1:8002
 streamlit run ui/streamlit_app.py
 ```
+
+## How an answer is chosen
+
+1. **Rules first.** Emergency and refusal rules (`app/policy.py`) run before any search.
+2. **Search.** The 5 closest passages by cosine distance (`app/search.py`, Chroma).
+3. **Re-rank.** A small local model scores each passage against the question. The best score
+   picks the passage, and a score of at least 1.75 is needed to answer (`app/rerank.py`). If the
+   model is missing the app uses the distance cutoff (0.38) instead.
+4. **Optional model selector.** With `CLINIC_SELECTOR=llm` a model picks one of the five by id
+   or says none (`app/select.py`). It never writes the quote.
+
+## Privacy
+
+- By default nothing leaves the machine.
+- Logs go to `data/logs/` (`ask.jsonl`, and `eval.jsonl` for evaluation runs). They hold the
+  status, the rule, the passage ids, scores and the question length, never the question text
+  unless `CLINIC_DEBUG=1`.
+- Do not type real patient details. The selector is off by default. When on, the question and
+  the top 5 passages go to OpenRouter and on to Anthropic. A question that looks like it holds a
+  person's details (my, his, her, an age, a name, an email, a long number) is not sent: the local
+  answer is used and the "Why" panel says so. Retention policies of OpenRouter and Anthropic were
+  not checked.
+
+## Project layout
+
+| Path | What it is |
+| --- | --- |
+| `app/extract.py` | Reads the PDF (the only file that imports pypdf); cleanup; dose and page-edge detectors |
+| `app/index.py` | Sentence chunking, placeholders, writing the index and the raw-page cache |
+| `app/search.py` | Opens the index and finds the closest passages |
+| `app/rerank.py` | The local re-ranker model and its download command |
+| `app/select.py` | The optional OpenRouter model selector |
+| `app/policy.py` | The emergency and refusal rules and every fixed message |
+| `app/ask.py` | `ask()`: the order of checks, the response, the trace and the log line |
+| `app/main.py` | The FastAPI app: `POST /ask`, `GET /health` |
+| `app/eval.py` | The evaluation and the calibration and comparison reports |
+| `app/config.py` | All settings |
+| `ui/streamlit_app.py` | The page; it talks to the API and never imports `app` |
+| `tests/` | The tests, and the question files for the evaluation |
+| `spike/` | Throwaway measurement scripts from Phase 1 (exempt from tests) |
+| `docs/designs/` | The design and the spike decisions |
+
+## Evaluation
+
+`python -m app.eval` asks every question in `tests/questions.json` and reports, for each scope:
+the top-1 pass rate (the shown quote is on an expected page and contains the key phrase), hit@5,
+false answers (an unanswerable question that got an answer), refusals and emergencies handled by
+their rule, whether each quote equals the stored passage, and the blind questions on their own
+line. Exit codes: 0 fine, 1 an unanswerable question was answered, 2 the run could not start
+(missing question file, key or index). `tests/offbook_questions.json` holds unrelated questions
+for setting the cutoff, and `tests/questions_guide.md` explains how to write new questions.
 
 ## Results (2026-11-26)
 
@@ -74,4 +156,5 @@ column had 0 false answers on the unanswerable questions, and every quote is the
 
 The design's 70% top-1 target is not met; the author accepted that. The model selector sends
 the question and the top 5 chunks to OpenRouter, so it is off by default. It did not clearly
-beat the local re-ranker, which is why the re-ranker stays the default.
+beat the local re-ranker, which is why the re-ranker stays the default. The question set is
+small, so differences of one question are within noise.
