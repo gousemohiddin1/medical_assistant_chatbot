@@ -1,7 +1,7 @@
 # Clinic Reference Assistant v1: Single-Fact Lookup Over One Reference Book
 
 *   **Author:** Gouse Mohiddin Sheik
-*   **Status:** Approved
+*   **Status:** Approved; Milestones 1 and 2 built and measured (2026-11-26, see the Goals for the results)
 *   **Date:** 2026-11-22
 
 --------------------------------------------------------------------------------
@@ -55,8 +55,9 @@ Because this is a learning project with a fictional clinic, success is measured 
     *   Top-1 pass rate of at least 70%: the answer the app actually shows is on an expected page and contains the key phrase.
     *   100% of displayed quotes equal to the stored chunk text.
     *   hit@5 (an expected page is among the top 5 results) is reported as a diagnostic only, with no threshold.
+    *   **Final results and the author's decision (2026-11-26).** Measured with the local re-ranker (the default): top-1 **16 of 25 = 64%** on the slice and **20 of 31 = 65%** on the full book. **The 70% threshold is not met, and the author accepted the shortfall** as the outcome of this learning project. The other thresholds are met on both scopes: 0 false answers, 0 rule misses, 0 false refusals or emergencies, and 100% of quotes equal to the stored chunk (25 of 25 and 29 of 29). hit@5 is 88% (slice) and 81% (full). Blind questions: 4 of 5 on both. Progression of top-1 (slice / full): cosine only (Step A) 12 / 16, plus re-ranker 16 / 20, Haiku 5.5 selector 19 / 20, Sonnet 5.5 selector 20 / 21; every column had 0 false answers. The model selector did not clearly beat the re-ranker on both scopes, so the re-ranker is the default and the selector is opt-in. What limits the rest: the right chunk is not in the top 5 for 12 to 19% of questions, and about 5 failures are the right page with the key fact in a neighbouring chunk.
 *   **Develop on a slice, then run the full book.** About 200 pages in several spread-out ranges are used first. The same test questions are then run unchanged on the full 4,114-page index.
-*   **Stay small enough to learn from.** A flat layout of nine files, one per pipeline stage (eight under `app/` plus `ui/streamlit_app.py`), with only the files that touch pypdf, Chroma or Anthropic importing those libraries.
+*   **Stay small enough to learn from.** A flat layout, one file per pipeline stage (ten under `app/` plus `ui/streamlit_app.py`), with only the files that touch pypdf, Chroma, the re-ranker model or the OpenRouter call importing those libraries.
 
 ## Non-Goals
 
@@ -87,7 +88,7 @@ Because this is a learning project with a fictional clinic, success is measured 
 *   **Top-k and the "I don't know" cutoff.** Starting values come from the spike. The cutoff is set using the question set plus an extra set of obviously off-book questions.
 *   **Where section headings come from.** If the top-1 pass rate is below its threshold, the first fix tried is adding the section heading to each chunk. Reading headings from plain pypdf text is a guess, and the PDF outline is the safer source if the book has one.
 *   **Emergency and refusal rule tuning.** The exact patterns, and how reference-style emergency topics ("treatment of anaphylaxis") are told apart from first-person emergencies. The eval counts false refusals and false emergencies to measure this.
-*   **Pass thresholds.** All numbers in the Goals, including the 70% top-1 figure, are placeholders until the first baseline is measured.
+*   **Pass thresholds.** Measured; the 70% top-1 figure was not met and the author accepted the result (see the Goals).
 *   **Continuation warning accuracy.** The "may continue" cue depends on the same paragraph and sentence detection, so it will give false alarms. The spike should show how often.
 *   **Milestone 2 failure handling.** Decided 2026-11-26: a failed model call falls back to the Step A answer, labelled as retrieval only (see the Milestone 2 section).
 
