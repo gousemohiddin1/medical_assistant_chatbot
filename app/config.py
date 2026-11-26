@@ -65,14 +65,15 @@ class Settings:
     chunk_max_chars: int = 800  # spike step 6
     abbreviations: tuple[str, ...] = ABBREVIATIONS
     top_k: int = 5
-    # Provisional, as in the design: Task 11 calibrates it with the author's questions. Spike
-    # step 7 saw an unrelated question at 0.85, true matches at 0.25 to 0.48 and a near miss at 0.45.
-    cutoff: float = 0.5
+    # Calibrated 2026-11-26 (Phase 2 Task 10) with the author's rule: the highest cutoff that gives 0
+    # false answers on the unanswerable questions. Their best distances start at 0.39 on both the
+    # slice and the full book. Re-run `python -m app.eval --calibrate` if the index or questions change.
+    cutoff: float = 0.38
     cleanup_version: str = "1"  # raise it when the cleanup rules change
     embedder_name: str = "all-MiniLM-L6-v2"  # spike step 6
     chroma_batch_size: int = 500  # spike step 7: Chroma's limit is 5,461
     question_max_chars: int = 1000
-    api_url: str = "http://127.0.0.1:8000"
+    api_url: str = "http://127.0.0.1:8001"
     debug: bool = False
 
 

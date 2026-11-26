@@ -14,7 +14,7 @@ decisions: concepts_brief.md.
 - Approved libs: fastapi, uvicorn, streamlit, httpx, pypdf, chromadb, pytest, ruff
 
 ## Commands
-- Run API: uvicorn app.main:app --host 127.0.0.1 --port 8000
+- Run API: uvicorn app.main:app --host 127.0.0.1 --port 8001
 - Run UI: streamlit run ui/streamlit_app.py
 - Test: pytest (pytest -m realpdf opens the real PDF)
 - Lint: ruff check . --fix && ruff format .

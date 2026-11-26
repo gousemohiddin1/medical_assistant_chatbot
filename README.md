@@ -28,7 +28,7 @@ Milestone 1, so export the variables in the shell before running a command:
 | --- | --- | --- |
 | `CLINIC_SCOPE` | `slice` | `slice` (five page ranges, 188 pages) or `full` (the whole book) |
 | `CLINIC_DEBUG` | off | `1` adds the question text to the log |
-| `CLINIC_API_URL` | `http://127.0.0.1:8000` | Where the UI finds the API |
+| `CLINIC_API_URL` | `http://127.0.0.1:8001` | Where the UI finds the API |
 
 The other settings (chunk sizes, excluded pages, slice ranges) live in `app/config.py`.
 
@@ -36,7 +36,7 @@ The other settings (chunk sizes, excluded pages, slice ranges) live in `app/conf
 
 | Task | Command |
 | --- | --- |
-| Run the API | `uvicorn app.main:app --host 127.0.0.1 --port 8000` |
+| Run the API | `uvicorn app.main:app --host 127.0.0.1 --port 8001` |
 | Run the UI | `streamlit run ui/streamlit_app.py` |
 | Test | `pytest` (`pytest -m realpdf` also opens the real PDF) |
 | Lint | `ruff check . --fix && ruff format .` |
@@ -45,10 +45,10 @@ The other settings (chunk sizes, excluded pages, slice ranges) live in `app/conf
 
 Start the API first, then the UI. After a new index is built, restart the API: it reads the index once at startup.
 
-If port 8000 is already in use on your machine, start the API on another port and tell the UI where it is:
+The API uses port 8001 because port 8000 is often taken by other projects. If 8001 is also in use, start the API on another port and tell the UI where it is:
 
 ```bash
-uvicorn app.main:app --host 127.0.0.1 --port 8001
-export CLINIC_API_URL=http://127.0.0.1:8001
+uvicorn app.main:app --host 127.0.0.1 --port 8002
+export CLINIC_API_URL=http://127.0.0.1:8002
 streamlit run ui/streamlit_app.py
 ```

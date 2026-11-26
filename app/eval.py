@@ -86,8 +86,12 @@ class Summary:
 
 
 def squash(text: str) -> str:
-    """Lowercase with single spaces: how key phrases are compared with quotes."""
-    return " ".join(text.split()).lower()
+    """Lowercase with all whitespace removed: how key phrases are compared with quotes.
+
+    Extraction puts a space inside subscripts and superscripts ("H 1 blockers", "mg/m 2"), so a
+    key phrase typed as a reader sees it ("H1 blockers") would never match with spaces kept.
+    """
+    return "".join(text.split()).lower()
 
 
 def check_entry(raw: object, position: int) -> list[str]:

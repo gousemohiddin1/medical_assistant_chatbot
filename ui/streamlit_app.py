@@ -1,7 +1,7 @@
 """The page. Run: streamlit run ui/streamlit_app.py
 
 It talks to the API over HTTP and never imports from the `app` package. The API address
-comes from the environment variable CLINIC_API_URL (default http://127.0.0.1:8000). The Streamlit
+comes from the environment variable CLINIC_API_URL (default http://127.0.0.1:8001). The Streamlit
 calls run only inside `main()`, so the helper functions can be tested without a browser.
 """
 
@@ -11,12 +11,12 @@ import os
 import httpx
 import streamlit as st
 
-API_URL = os.environ.get("CLINIC_API_URL") or "http://127.0.0.1:8000"
+API_URL = os.environ.get("CLINIC_API_URL") or "http://127.0.0.1:8001"
 QUESTION_MAX_CHARS = 1000  # the API's limit; a test checks it against the settings
 NOT_MEDICAL_ADVICE = (
     "Not medical advice. This is a reference lookup for staff. It does not replace a clinician."
 )
-START_API = "uvicorn app.main:app --host 127.0.0.1 --port 8000"
+START_API = "uvicorn app.main:app --host 127.0.0.1 --port 8001"
 API_DOWN = f"The API is not running. Start it with: {START_API}"
 BAD_QUESTION = f"Type a question of up to {QUESTION_MAX_CHARS} characters."
 EMPTY_QUESTION = "Type a question first."

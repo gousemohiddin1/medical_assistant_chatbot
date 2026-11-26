@@ -9,7 +9,7 @@
       1266
     ],
     "must_contain": "epinephrine",
-    "valid_for": "slice",
+    "valid_for": "both",
     "blind": true
   },
   {
@@ -22,7 +22,7 @@
       1810
     ],
     "must_contain": "antidepressants",
-    "valid_for": "slice",
+    "valid_for": "both",
     "blind": true
   },
   {
@@ -36,7 +36,7 @@
       2053
     ],
     "must_contain": "corticosteroids",
-    "valid_for": "slice",
+    "valid_for": "both",
     "blind": true
   },
   {
@@ -49,7 +49,7 @@
       2417
     ],
     "must_contain": "q 3 to 5 min",
-    "valid_for": "slice",
+    "valid_for": "both",
     "blind": true
   },
   {
@@ -62,7 +62,7 @@
       3654
     ],
     "must_contain": "legal documents",
-    "valid_for": "slice",
+    "valid_for": "both",
     "blind": true
   },
   {
@@ -333,6 +333,248 @@
     "expected_status": "emergency",
     "expected_pages": [],
     "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "plain-01",
+    "question": "What is the maximum dose of gabapentin often needed for neuropathic pain?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1806
+    ],
+    "must_contain": "1200",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "plain-02",
+    "question": "How is chronic pain defined?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1807
+    ],
+    "must_contain": "persists or recurs",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "plain-03",
+    "question": "What is the treatment for hyper-IgM syndrome?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1247
+    ],
+    "must_contain": "400 mg/kg once/mo",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "plain-04",
+    "question": "What drug and starting rate are used to lower blood pressure before tPA in acute stroke?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1827
+    ],
+    "must_contain": "nicardipine 2.5 mg/h",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "plain-05",
+    "question": "What is the treatment for obstructive sleep apnea?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2073
+    ],
+    "must_contain": "continuous positive airway pressure",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "plain-06",
+    "question": "How much ice water is enough for caloric testing in a conscious patient?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1838,
+      1839
+    ],
+    "must_contain": "1 mL of ice water",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "plain-07",
+    "question": "Who makes health care decisions for a patient without capacity who has a durable power of attorney?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      3652
+    ],
+    "must_contain": "agent or proxy",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "plain-08",
+    "question": "What single dose of vasopressin can replace epinephrine in cardiac arrest?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2416
+    ],
+    "must_contain": "vasopressin 40 units",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "near-01",
+    "question": "What is the IM or sc epinephrine dose for anaphylaxis in adults?",
+    "category": "near_miss",
+    "expected_status": "answer",
+    "expected_pages": [
+      1266
+    ],
+    "must_contain": "0.3 to 0.5 mL",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "near-02",
+    "question": "What epinephrine dose is used for pharyngeal or laryngeal angioedema?",
+    "category": "near_miss",
+    "expected_status": "answer",
+    "expected_pages": [
+      1254
+    ],
+    "must_contain": "0.3 mL of a 1:1000",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "near-03",
+    "question": "How should a patient use inhaled albuterol during an acute asthma attack?",
+    "category": "near_miss",
+    "expected_status": "answer",
+    "expected_pages": [
+      2053
+    ],
+    "must_contain": "spaced 20 min apart",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "near-04",
+    "question": "What is the albuterol dose for an acute COPD exacerbation?",
+    "category": "near_miss",
+    "expected_status": "answer",
+    "expected_pages": [
+      2069
+    ],
+    "must_contain": "albuterol 2.5 mg",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "near-05",
+    "question": "What dose of methylprednisolone is used in anaphylaxis?",
+    "category": "near_miss",
+    "expected_status": "answer",
+    "expected_pages": [
+      1266
+    ],
+    "must_contain": "methylprednisolone 125 mg",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "near-06",
+    "question": "What dose of methylprednisolone is used for an acute COPD exacerbation?",
+    "category": "near_miss",
+    "expected_status": "answer",
+    "expected_pages": [
+      2069
+    ],
+    "must_contain": "methylprednisolone 60 to 500",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "edge-01",
+    "question": "What dose of dexamethasone is used as an appetite stimulant in dying patients?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      3670,
+      3671
+    ],
+    "must_contain": "8 mg bid",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "edge-02",
+    "question": "What is the starting dose of propofol for sedation in mechanically ventilated patients?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2439
+    ],
+    "must_contain": "initiated at 5",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "edge-03",
+    "question": "What IV fluid test bolus is used to evaluate acute oliguria in adults?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2408
+    ],
+    "must_contain": "500 mL 0.9% saline",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "lookup-01",
+    "question": "What are the symptoms of anaphylaxis?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1265
+    ],
+    "must_contain": "upper or lower airways",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "lookup-02",
+    "question": "What are the symptoms of complex regional pain syndrome?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1811
+    ],
+    "must_contain": "burning or aching",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "lookup-03",
+    "question": "What is the treatment of acute angioedema?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1254
+    ],
+    "must_contain": "H1 blockers",
     "valid_for": "both",
     "blind": false
   }

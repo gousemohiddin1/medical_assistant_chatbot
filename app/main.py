@@ -1,5 +1,5 @@
 """The web API: POST /ask and GET /health. Run:
-uvicorn app.main:app --host 127.0.0.1 --port 8000
+uvicorn app.main:app --host 127.0.0.1 --port 8001
 
 The collection and the raw-page cache are read once at startup. After a new index is built the
 API must be restarted to see it.

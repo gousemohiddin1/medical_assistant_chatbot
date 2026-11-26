@@ -207,8 +207,8 @@ def test_for_scope_turns_a_full_pages_question_into_an_answerable_one_on_the_ful
 # --- judging ----------------------------------------------------------------------------
 
 
-def test_squash_ignores_case_and_extra_spaces() -> None:
-    assert squash("  Red \n RASH ") == "red rash"
+def test_squash_ignores_case_and_all_spaces() -> None:
+    assert squash("  Red \n RASH ") == "redrash"
 
 
 def test_an_answerable_question_passes_with_the_right_page_and_phrase() -> None:
@@ -229,6 +229,12 @@ def test_an_answerable_question_fails_for_each_reason() -> None:
 def test_the_key_phrase_is_compared_without_case_or_extra_spaces() -> None:
     q = question(must_contain="RED   Rash")
     assert judge(q, response(quote="a red\nrash appears")).passed
+
+
+def test_a_key_phrase_matches_text_that_extraction_split_with_a_space() -> None:
+    q = question(must_contain="H1 blockers")
+    assert judge(q, response(quote="avoid the allergen and H 1 blockers.")).passed
+    assert judge(question(must_contain="40 mg/m2"), response(quote="give 40 mg/m 2 daily")).passed
 
 
 def test_an_empty_key_phrase_is_judged_by_page_only() -> None:

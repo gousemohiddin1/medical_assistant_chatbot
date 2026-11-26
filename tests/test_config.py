@@ -28,9 +28,9 @@ def test_defaults_hold_the_spike_values(settings: Settings) -> None:
     assert settings.slice_ranges == SLICE_RANGES
     assert sum(last - first + 1 for first, last in SLICE_RANGES) == 188
     assert settings.doc_name == "Merck Manual 19th ed."
-    assert settings.top_k == 5 and settings.cutoff == 0.5  # the cutoff is provisional
+    assert settings.top_k == 5 and settings.cutoff == 0.38  # calibrated in Task 10
     assert settings.question_max_chars == 1000
-    assert settings.api_url == "http://127.0.0.1:8000"
+    assert settings.api_url == "http://127.0.0.1:8001"
     assert settings.debug is False
 
 
@@ -49,7 +49,7 @@ def test_load_settings_reads_the_environment() -> None:
 def test_load_settings_defaults_when_variables_are_missing_or_empty() -> None:
     result = load_settings({"CLINIC_API_URL": ""})
     assert (result.scope, result.debug) == ("slice", False)
-    assert result.api_url == "http://127.0.0.1:8000"
+    assert result.api_url == "http://127.0.0.1:8001"
 
 
 @pytest.mark.parametrize("value", ["0", "", "true", "yes"])
