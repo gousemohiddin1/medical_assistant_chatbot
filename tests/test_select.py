@@ -264,3 +264,57 @@ def test_the_default_settings_name_a_haiku_model_on_openrouter(settings) -> None
     assert settings.llm_model == "anthropic/claude-haiku-5.5"
     assert settings.llm_base_url == "https://openrouter.ai/api/v1"
     assert select_module.PROVIDER == "anthropic"
+
+
+# --- tool choice ----------------------------------------------------------------------------
+
+
+def test_force_requires_the_tool_and_auto_lets_the_model_decide() -> None:
+    forced = build_request("q?", CANDIDATES, "m", 200)
+    assert forced["tool_choice"] == {"type": "function", "function": {"name": "choose_chunk"}}
+    assert build_request("q?", CANDIDATES, "m", 200, "force") == forced
+    auto = build_request("q?", CANDIDATES, "m", 200, "auto")
+    assert auto["tool_choice"] == "auto"
+    assert {k: v for k, v in auto.items() if k != "tool_choice"} == {
+        k: v for k, v in forced.items() if k != "tool_choice"
+    }
+
+
+def test_the_selector_sends_the_tool_choice_it_was_given() -> None:
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content)["tool_choice"])
+        return httpx.Response(200, json=tool_reply())
+
+    for choice in ("force", "auto"):
+        selector = OpenRouterSelector(
+            KEY, "m", "https://example.test/v1", 5.0, 200, httpx.MockTransport(handler), choice
+        )
+        selector("q?", CANDIDATES)
+    assert seen[0]["type"] == "function" and seen[1] == "auto"
+
+
+def test_a_reply_without_the_tool_call_still_fails_under_auto() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=tool_reply(tool_calls=[], content="It is 10:0."))
+
+    selector = OpenRouterSelector(
+        KEY, "m", "https://example.test/v1", 5.0, 200, httpx.MockTransport(handler), "auto"
+    )
+    with pytest.raises(SelectorError) as error:
+        selector("q?", CANDIDATES)
+    assert error.value.reason == "no_tool_call"
+
+
+def test_an_unknown_tool_choice_is_rejected() -> None:
+    with pytest.raises(ValueError, match="tool_choice"):
+        OpenRouterSelector(KEY, "m", "https://example.test/v1", 5.0, 200, None, "sometimes")
+
+
+def test_make_selector_takes_the_tool_choice_from_the_argument_or_the_settings(settings) -> None:
+    assert make_selector(settings).tool_choice == "force"
+    assert make_selector(settings, tool_choice="auto").tool_choice == "auto"
+    assert (
+        make_selector(dataclasses.replace(settings, llm_tool_choice="auto")).tool_choice == "auto"
+    )

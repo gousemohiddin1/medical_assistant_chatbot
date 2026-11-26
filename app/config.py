@@ -17,6 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO_ROOT / "data"
 SCOPES = ("slice", "full")
 SELECTORS = ("local", "llm")
+TOOL_CHOICES = ("force", "auto")
 DOC_NAME = "Merck Manual 19th ed."  # the name shown in every framing line and citation
 HASH_LENGTH = 8
 HASH_READ_BYTES = 1024 * 1024
@@ -86,6 +87,7 @@ class Settings:
     llm_model: str = "anthropic/claude-haiku-5.5"
     llm_timeout_s: float = 20.0
     llm_max_tokens: int = 200
+    llm_tool_choice: str = "force"  # "auto" for models that reject a forced tool call (Sonnet 5.5)
     llm_base_url: str = "https://openrouter.ai/api/v1"
     cleanup_version: str = "1"  # raise it when the cleanup rules change
     embedder_name: str = "all-MiniLM-L6-v2"  # spike step 6
@@ -97,7 +99,8 @@ class Settings:
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     """Settings from the environment: CLINIC_SCOPE, CLINIC_DEBUG, CLINIC_RERANK (0 turns the
-    re-ranker off), CLINIC_SELECTOR (local or llm), CLINIC_MODEL and CLINIC_API_URL.
+    re-ranker off), CLINIC_SELECTOR (local or llm), CLINIC_MODEL, CLINIC_TOOL_CHOICE (force or auto) and
+    CLINIC_API_URL.
 
     When `env` is not given the real environment is used, after loading `.env` from the
     repository root (values already set in the shell win). A given `env` never reads `.env`.
@@ -111,12 +114,16 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     selector = env.get("CLINIC_SELECTOR") or "local"
     if selector not in SELECTORS:
         raise ValueError(f"CLINIC_SELECTOR must be 'local' or 'llm', not {selector!r}")
+    tool_choice = env.get("CLINIC_TOOL_CHOICE") or "force"
+    if tool_choice not in TOOL_CHOICES:
+        raise ValueError(f"CLINIC_TOOL_CHOICE must be 'force' or 'auto', not {tool_choice!r}")
     return Settings(
         scope=scope,
         debug=env.get("CLINIC_DEBUG") == "1",
         rerank=env.get("CLINIC_RERANK") != "0",
         selector=selector,
         llm_model=env.get("CLINIC_MODEL") or Settings.llm_model,
+        llm_tool_choice=tool_choice,
         api_url=env.get("CLINIC_API_URL") or Settings.api_url,
     )
 

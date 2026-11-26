@@ -23,6 +23,7 @@ NONE_ID = "none"
 TOOL_NAME = "choose_chunk"
 KEY_VARIABLE = "OPENROUTER_API_KEY"
 PROVIDER = "anthropic"  # the request asks OpenRouter to use only this provider, no fallback
+TOOL_CHOICES = ("force", "auto")  # "auto" is for models that reject a forced tool choice
 RETRY_STATUS_FROM = 500  # a 5xx status or a timeout gets one retry; a 4xx does not
 
 # (chunk id, stored text) for each candidate, in the order the model should see them
@@ -50,9 +51,13 @@ Selector = Callable[[str, Candidates], Selection]
 
 
 def build_request(
-    question: str, candidates: Candidates, model: str, max_tokens: int
+    question: str, candidates: Candidates, model: str, max_tokens: int, tool_choice: str = "force"
 ) -> dict[str, object]:
     """The JSON body for one selection. It holds the question and the candidates, nothing else.
+
+    `tool_choice` "force" requires the choose_chunk call; "auto" lets the model decide to call it
+    (some models, such as Sonnet 5.5, reject a forced choice). Either way the reply is checked
+    strictly: anything but exactly one valid choose_chunk call is a failure.
 
     The chunks go in as a JSON list so a chunk can never be mistaken for part of the prompt.
     """
@@ -82,7 +87,11 @@ def build_request(
                 },
             }
         ],
-        "tool_choice": {"type": "function", "function": {"name": TOOL_NAME}},
+        "tool_choice": (
+            {"type": "function", "function": {"name": TOOL_NAME}}
+            if tool_choice == "force"
+            else "auto"
+        ),
         "provider": {"only": [PROVIDER], "allow_fallbacks": False},
     }
 
@@ -133,7 +142,11 @@ class OpenRouterSelector:
         timeout_s: float,
         max_tokens: int,
         transport: httpx.BaseTransport | None = None,
+        tool_choice: str = "force",
     ) -> None:
+        if tool_choice not in TOOL_CHOICES:
+            raise ValueError(f"tool_choice must be one of {TOOL_CHOICES}, not {tool_choice!r}")
+        self.tool_choice = tool_choice
         self._api_key = api_key
         self.model = model
         self.url = f"{base_url.rstrip('/')}/chat/completions"
@@ -146,7 +159,7 @@ class OpenRouterSelector:
     def __call__(self, question: str, candidates: Candidates) -> Selection:
         if not self._api_key:
             raise SelectorError("no_key")
-        body = build_request(question, candidates, self.model, self.max_tokens)
+        body = build_request(question, candidates, self.model, self.max_tokens, self.tool_choice)
         reply = self._post(body)
         return parse_reply(reply, [chunk_id for chunk_id, _ in candidates], self.model)
 
@@ -176,9 +189,14 @@ class OpenRouterSelector:
 
 
 def make_selector(
-    settings: Settings, model: str | None = None, transport: httpx.BaseTransport | None = None
+    settings: Settings,
+    model: str | None = None,
+    transport: httpx.BaseTransport | None = None,
+    tool_choice: str | None = None,
 ) -> OpenRouterSelector:
-    """A selector for `model` (default: the settings' model), with the key from the environment."""
+    """A selector for `model` (default: the settings' model), with the key from the environment.
+
+    `tool_choice` defaults to the settings' value."""
     return OpenRouterSelector(
         os.environ.get(KEY_VARIABLE),
         model or settings.llm_model,
@@ -186,6 +204,7 @@ def make_selector(
         settings.llm_timeout_s,
         settings.llm_max_tokens,
         transport,
+        tool_choice or settings.llm_tool_choice,
     )
 
 

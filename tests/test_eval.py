@@ -763,6 +763,7 @@ def test_a_failed_model_call_falls_back_to_the_gate_and_is_counted(cfg, collecti
     by_name = {c.name: c for c in columns}
     alone = by_name["model bad"]
     assert alone.failures == 4 and by_name["model bad, only if the gate passes"].failures == 4
+    assert alone.failure_reasons == {"timeout": 4}
     assert (alone.right, alone.false_answers) == (2, 0)  # the cosine gate's answers
     assert alone.tokens_sent == 0
 
@@ -809,3 +810,33 @@ def test_main_compare_needs_a_key_and_stops_before_any_call(monkeypatch, capsys)
     )
     assert eval_module.main(["--compare"]) == 2
     assert "OPENROUTER_API_KEY" in capsys.readouterr().out
+
+
+def test_main_compare_passes_the_tool_choice_to_each_selector(
+    cfg, collection, monkeypatch, capsys
+) -> None:
+    from app.eval import compare as real_compare  # noqa: F401
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-test")
+    monkeypatch.setattr(eval_module, "load_settings", lambda: cfg)
+    monkeypatch.setattr(eval_module, "load_reranker", lambda settings: None)
+    monkeypatch.setattr(eval_module, "pdf_sha256", lambda path: pdf_sha256(path))
+    monkeypatch.setattr(eval_module, "open_collection", lambda *a, **k: collection)
+    monkeypatch.setattr(eval_module, "load_cache", lambda path: {})
+    made = []
+
+    def fake_make(settings, model, transport=None, tool_choice=None):
+        made.append((model, tool_choice))
+        return fake_selector(lambda c: "none")
+
+    monkeypatch.setattr(eval_module, "make_selector", fake_make)
+    code = eval_module.main(["--compare", "--model", "x/y", "--tool-choice", "auto"])
+    assert made == [("x/y", "auto")] and code == 0
+    assert "model x/y" in capsys.readouterr().out
+
+
+def test_format_compare_lists_the_failure_reasons() -> None:
+    from app.eval import Column, format_compare
+
+    col = Column("model m", failures=3, failure_reasons={"timeout": 2, "extra_text": 1})
+    assert "failed calls for model m: extra_text 1, timeout 2" in format_compare([col], 0, "slice")

@@ -219,3 +219,10 @@ def test_a_given_env_never_reads_the_env_file(tmp_path, monkeypatch) -> None:
     import os
 
     assert "CLINIC_SCOPE" not in os.environ
+
+
+def test_load_settings_reads_the_tool_choice() -> None:
+    assert load_settings({}).llm_tool_choice == "force"
+    assert load_settings({"CLINIC_TOOL_CHOICE": "auto"}).llm_tool_choice == "auto"
+    with pytest.raises(ValueError, match="CLINIC_TOOL_CHOICE"):
+        load_settings({"CLINIC_TOOL_CHOICE": "any"})

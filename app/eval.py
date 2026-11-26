@@ -2,7 +2,7 @@
 
 `python -m app.eval --calibrate` prints the best distance (and, with the re-ranker, the best
 score) of every answerable and off-book question, so the cutoff can be set between them.
-`--no-rerank` runs Step A (cosine only). `--compare [--model ID ...]` asks the model selector
+`--no-rerank` runs Step A (cosine only). `--compare [--model ID ...] [--tool-choice auto]` asks the model selector
 (through OpenRouter; needs OPENROUTER_API_KEY) and prints it beside the Step A columns. Exit codes: 0 all fine, 1 an unanswerable
 question received an answer, 2 the run could not start (missing question file or index).
 """
@@ -476,6 +476,7 @@ class Column:
     blind_right: int = 0
     blind_total: int = 0
     failures: int = 0  # model calls that failed (the answer fell back to the re-ranker gate)
+    failure_reasons: dict[str, int] = field(default_factory=dict)  # reason code -> count
     tokens_sent: int = 0
     tokens_received: int = 0
 
@@ -538,8 +539,9 @@ def compare(
             alone, gated = model_cols[model]
             try:
                 selection = selector(question.question, [(h.id, h.text) for h in hits])
-            except SelectorError:
+            except SelectorError as error:
                 alone.failures += 1
+                alone.failure_reasons[error.reason] = alone.failure_reasons.get(error.reason, 0) + 1
                 alone.add(question, gate)
                 gated.add(question, gate)
                 continue
@@ -550,11 +552,8 @@ def compare(
             gated.add(question, chosen if gate is not None else None)
     columns = [cosine] + ([ranked_col] if reranker is not None else [])
     for alone, gated in model_cols.values():
-        gated.failures, gated.tokens_sent, gated.tokens_received = (
-            alone.failures,
-            alone.tokens_sent,
-            alone.tokens_received,
-        )
+        gated.failures, gated.failure_reasons = alone.failures, alone.failure_reasons
+        gated.tokens_sent, gated.tokens_received = alone.tokens_sent, alone.tokens_received
         columns += [alone, gated]
     return columns, left_out
 
@@ -587,6 +586,10 @@ def format_compare(columns: Sequence[Column], left_out: int, scope: str) -> str:
             if "only if" in c.name:
                 continue
             lines.append(f"tokens for {c.name}: {c.tokens_sent} sent, {c.tokens_received} received")
+    for c in columns:
+        if c.failure_reasons and "only if" not in c.name:
+            reasons = ", ".join(f"{r} {n}" for r, n in sorted(c.failure_reasons.items()))
+            lines.append(f"failed calls for {c.name}: {reasons}")
     lines.append("quotes are always the stored chunk text; the model only picks an id")
     return "\n".join(lines)
 
@@ -597,6 +600,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--compare", action="store_true", help="also ask the model selector")
     parser.add_argument(
         "--model", action="append", help="a model id for --compare (repeat for more columns)"
+    )
+    parser.add_argument(
+        "--tool-choice",
+        choices=("force", "auto"),
+        help="how --compare asks for the tool call (default: the setting; Sonnet needs auto)",
     )
     parser.add_argument("--no-rerank", action="store_true", help="run Step A: cosine only")
     parser.add_argument("--questions", type=Path, default=QUESTIONS_PATH)
@@ -631,7 +639,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     reranker = load_reranker(settings)
     if args.compare:
         models = args.model or [settings.llm_model]
-        selectors = {m: make_selector(settings, m) for m in models}
+        selectors = {m: make_selector(settings, m, tool_choice=args.tool_choice) for m in models}
         columns, left_out = compare(questions, collection, settings, reranker, selectors)
         print(format_compare(columns, left_out, settings.scope))
         return compare_exit_code(columns)
