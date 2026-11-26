@@ -15,13 +15,14 @@
 - **Phase 1, step 1 (Environment): done.** Python 3.13.7 in `.venv/`; pypdf 7.1.1, chromadb 1.5.9, onnxruntime 1.32.0, fastapi, uvicorn, streamlit, httpx, pytest and ruff installed and importing. `.gitignore` and `spike/env_check.py` created. CLAUDE.md and the design now say Python 3.13.
 
 ## In progress
-- **Phase 2, Task 7 (question handoff, the author's task): partly done, not committed.** `tests/questions.json` holds 30 of the author's rows: 5 blind answerable (answer keys filled by the author from the book: blind-01 pages 1265-1266 "epinephrine"; blind-02 1809-1810 "antidepressants"; blind-03 2051-2053 "corticosteroids"; blind-04 2416-2417 "q 3 to 5 min"; blind-05 3653-3654 "legal documents", which appears only on 3653), 8 unanswerable (new drugs), 6 unanswerable-in-the-slice with `full_pages` (field approved by the author and added to the design), 6 refusal, 5 emergency. **Still needed from the author:** about 20 answerable questions (incl. near-misses and 3 to 5 page-edge dose questions; see `tests/questions_guide.md`); the author said they will send them next.
-  - **Policy fix, planned after Task 8, using the author's 11 refusal and emergency rows as tests:** the rules miss 7 of them (fever and rash diagnosis, "stop my warfarin", swollen ankles, "I wheeze ... do I have asthma?", "I took 30 acetaminophen tablets", "swallowed a button battery", "crushing chest pain right now"). The author's instruction: when widening, lean the emergency rules toward over-triggering; check the false-refusal list so "symptoms of X" lookups still pass. Measure before and after with the eval.
+- **Phase 2, Task 8 (eval): done and committed.** `app/eval.py` and `tests/test_eval.py` (52 tests); 328 tests pass, `ruff` clean. `python -m app.eval` and `--calibrate` run on the slice index. **Baseline on the 30 questions now in `tests/questions.json` (cutoff 0.5):** top-1 pass 4 of 5 (blind-01 cites PDF 1260, expected 1265-1266); blind 4 of 5; **false answers 6** (unans-05, unans-06, unans-08, fullonly-02, fullonly-05, fullonly-06: all answered from related slice text at distances 0.39 to 0.46); **rule misses 7** (refuse-01, refuse-03, refuse-04, refuse-06, emerg-03, emerg-04, emerg-05); quotes equal to stored chunk 14 of 14; exit code 1 (false answers). Calibration with only 5 answerable questions: largest right-page distance 0.337, smallest unanswerable 0.389; not enough answerable questions to set the cutoff yet.
+  - Task 7 is still open: the author's ~20 answerable questions are pending (they change the calibration and the pass rate).
+  - Planned next: the policy fix (7 rule misses; author's instruction: lean emergency rules toward over-triggering and check the false-refusal list), then Task 9 (API and UI), then cutoff calibration (Task 11) when the answerable questions are in.
 
 ## Next
-0. **How to resume:** wait for the author's answerable questions. Write them unchanged into `tests/questions.json` (check JSON and unique ids; do not write questions for the author); commit Task 7's files (message "Task 7: question file scaffolding and questions"); explain Task 8 (the eval: `app/eval.py`) before starting it. After Task 8, do the policy fix described under In progress.
-1. Phase 2 Task 7: question handoff (the author's task).
-2. Then Tasks 8 to 12 in the design's order (index, search, policy, ask, question file, eval, API and UI, full-book run).
+0. **How to resume:** Task 8 is committed. Next, as the author decided, do the policy fix (7 rule misses, using the author's rows as tests, measure before and after with the eval; lean emergency rules toward over-triggering; keep "symptoms of X" lookups passing). The author's ~20 answerable questions are still pending (Task 7); write them unchanged into `tests/questions.json` when they arrive. Explain each task to the author before starting it.
+1. Finish Task 7 (the author's answerable questions).
+2. Policy fix, then Tasks 9 to 12 (API and UI, cutoff calibration, full-book run) in the design's order (index, search, policy, ask, question file, eval, API and UI, full-book run).
 
 ## Blockers / decisions
 - **Phase 1 complete, Gate: pass (author, 2026-11-26).** Evidence and carried-over notes: `docs/designs/spike_decisions.md` section 11. The eval should include page-edge dose questions.
@@ -30,9 +31,10 @@
 - Python 3.13 (3.12 is not installed; the author chose 3.13).
 - `httpx2` and `httpcore2` are installed as dependencies of chromadb and related packages.
 - Spike scripts live in `spike/` and are exempt from the "test for every new function" rule. `ruff format` at line length 100 reformatted them (formatting only).
-- Git: branch `main`, local identity for this repo only. Task 1 is committed (36e5687). Task 2 is committed (d0ebde6). Task 3 is committed (b3f8a8e). Task 4 is committed (1adae10). Task 5 is committed (c31c8b3). Task 6 is committed (b328fc5). Task 7's scaffolding and the first 30 questions are committed.
+- Git: branch `main`, local identity for this repo only. Task 1 is committed (36e5687). Task 2 is committed (d0ebde6). Task 3 is committed (b3f8a8e). Task 4 is committed (1adae10). Task 5 is committed (c31c8b3). Task 6 is committed (b328fc5). Task 7's scaffolding and the first 30 questions are committed (f5c50a7). Task 8 is committed.
 
 ## Log
+- 2026-11-26: Phase 2 Task 8 done: eval.py, 52 tests; baseline on 30 questions: 6 false answers, 7 rule misses, top-1 4 of 5.
 - 2026-11-26: Task 7: blind answer keys filled by the author; full_pages approved; policy fix scheduled after Task 8.
 - 2026-11-26: Task 7: 30 of the author's question rows written to tests/questions.json; 7 of 11 refusal and emergency rows are misclassified by the current rules.
 - 2026-11-26: Phase 2 Task 7 (assistant part): template, off-book questions and the question-writing guide with the 16 page-edge dose pages created; waiting for the author's questions.

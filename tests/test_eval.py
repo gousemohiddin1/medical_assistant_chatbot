@@ -1,0 +1,625 @@
+import dataclasses
+import json
+from pathlib import Path
+
+import chromadb
+import pytest
+from chromadb.config import Settings as ChromaSettings
+
+from app import eval as eval_module
+from app.ask import AskResponse, Citation, Status, Trace, TraceHit
+from app.config import REPO_ROOT, Settings, collection_name, pdf_sha256
+from app.eval import (
+    Calibration,
+    Question,
+    Result,
+    calibrate,
+    check_entry,
+    exit_code,
+    for_scope,
+    format_calibration,
+    format_results,
+    format_summary,
+    judge,
+    load_offbook,
+    load_questions,
+    run_eval,
+    squash,
+    summarize,
+)
+
+PLAIN = "Measles begins with fever cough and a red rash on the face."
+DOSE = "Give amoxicillin 500 mg orally every 8 hours for ten days."
+
+
+def entry(**changes) -> dict:
+    base = {
+        "id": "q-01",
+        "question": "A question?",
+        "category": "answerable",
+        "expected_status": "answer",
+        "expected_pages": [11],
+        "must_contain": "red rash",
+        "valid_for": "slice",
+        "blind": False,
+    }
+    base.update(changes)
+    return base
+
+
+def write(tmp_path: Path, data: object, name: str = "questions.json") -> Path:
+    path = tmp_path / name
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def question(**changes) -> Question:
+    base = dataclasses.asdict(
+        Question(
+            id="q-01",
+            question="A question?",
+            category="answerable",
+            expected_status="answer",
+            expected_pages=[11],
+            must_contain="red rash",
+            valid_for="slice",
+            blind=False,
+        )
+    )
+    base.update(changes)
+    return Question(**base)
+
+
+def response(
+    status: Status = Status.ANSWER,
+    page: int | None = 11,
+    quote: str | None = PLAIN,
+    hit_pages: tuple[int, ...] = (11, 40),
+) -> AskResponse:
+    citation = Citation(doc_name="B", page_label="1", pdf_page=page) if page else None
+    hits = [
+        TraceHit(id=f"h{i}", distance=0.1 * (i + 1), page_label="1", pdf_page=p)
+        for i, p in enumerate(hit_pages)
+    ]
+    return AskResponse(
+        status=status,
+        request_id="r" * 32,
+        quote=quote,
+        citation=citation,
+        trace=Trace(hits=hits, cutoff=0.5, question_chars=5),
+    )
+
+
+# --- loading ----------------------------------------------------------------------------
+
+
+def test_load_questions_reads_a_good_file(tmp_path: Path) -> None:
+    items = [
+        entry(),
+        entry(
+            id="q-02",
+            category="refusal",
+            expected_status="refused",
+            expected_pages=[],
+            must_contain="",
+        ),
+    ]
+    loaded = load_questions(write(tmp_path, items))
+    assert [q.id for q in loaded] == ["q-01", "q-02"]
+    assert loaded[0].expected_pages == [11] and loaded[0].full_pages == []
+
+
+def test_load_questions_accepts_full_pages_on_a_slice_unanswerable(tmp_path: Path) -> None:
+    item = entry(
+        category="unanswerable",
+        expected_status="no_answer",
+        expected_pages=[],
+        must_contain="",
+        full_pages=[448],
+    )
+    assert load_questions(write(tmp_path, [item]))[0].full_pages == [448]
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"category": "bogus"}, "'category' must be one of"),
+        ({"expected_status": "refused"}, "needs expected_status 'answer'"),
+        ({"valid_for": "never"}, "'valid_for' must be one of"),
+        ({"blind": "yes"}, "'blind' must be true or false"),
+        ({"expected_pages": []}, "needs expected_pages and must_contain"),
+        ({"must_contain": " "}, "needs expected_pages and must_contain"),
+        ({"expected_pages": [0]}, "'expected_pages' must be a list of PDF page numbers"),
+        ({"expected_pages": "11"}, "'expected_pages' must be a list"),
+        ({"question": ""}, "'question' must be a non-empty str"),
+        ({"must_contain": 5}, "'must_contain' must be a string"),
+        ({"full_pages": [5]}, "full_pages goes with category 'unanswerable'"),
+        (
+            {"category": "refusal", "expected_status": "refused"},
+            "must leave expected_pages and must_contain empty",
+        ),
+    ],
+)
+def test_check_entry_names_each_problem(changes: dict, message: str) -> None:
+    problems = check_entry(entry(**changes), 1)
+    assert any(message in p for p in problems), problems
+    assert all(p.startswith("q-01") for p in problems)
+
+
+def test_check_entry_rejects_a_non_object() -> None:
+    assert check_entry("text", 4) == ["entry 4: not an object"]
+
+
+def test_load_questions_reports_every_problem_and_duplicate_ids_together(tmp_path: Path) -> None:
+    bad = [entry(), entry(), entry(id="q-03", category="bogus")]
+    with pytest.raises(ValueError) as error:
+        load_questions(write(tmp_path, bad))
+    text = str(error.value)
+    assert "duplicate id: q-01" in text and "q-03" in text
+
+
+def test_load_questions_needs_a_json_array(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="JSON array"):
+        load_questions(write(tmp_path, {"id": "x"}))
+
+
+def test_the_real_question_file_loads() -> None:
+    real = load_questions(REPO_ROOT / "tests" / "questions.json")
+    assert len({q.id for q in real}) == len(real)
+
+
+def test_the_unfilled_template_is_rejected_so_it_cannot_be_evaluated_by_mistake() -> None:
+    with pytest.raises(ValueError, match="expected_pages"):
+        load_questions(REPO_ROOT / "tests" / "questions.template.json")
+
+
+def test_load_offbook(tmp_path: Path) -> None:
+    path = write(tmp_path, [{"id": "o1", "question": "How do I bake bread?"}], "off.json")
+    assert load_offbook(path) == [("o1", "How do I bake bread?")]
+    with pytest.raises(ValueError, match="expected a JSON array"):
+        load_offbook(write(tmp_path, [{"id": "o1"}], "bad.json"))
+
+
+# --- scope ------------------------------------------------------------------------------
+
+
+def test_for_scope_keeps_questions_valid_for_the_scope() -> None:
+    assert for_scope(question(valid_for="both"), "full") is not None
+    assert for_scope(question(valid_for="slice"), "slice") is not None
+    assert for_scope(question(valid_for="slice"), "full") is None
+    assert for_scope(question(valid_for="full"), "slice") is None
+
+
+def test_for_scope_turns_a_full_pages_question_into_an_answerable_one_on_the_full_run() -> None:
+    q = question(
+        category="unanswerable",
+        expected_status="no_answer",
+        expected_pages=[],
+        must_contain="",
+        full_pages=[448, 449],
+    )
+    assert for_scope(q, "slice") is q
+    derived = for_scope(q, "full")
+    assert (derived.category, derived.expected_status) == ("answerable", "answer")
+    assert derived.expected_pages == [448, 449] and derived.must_contain == ""
+
+
+# --- judging ----------------------------------------------------------------------------
+
+
+def test_squash_ignores_case_and_extra_spaces() -> None:
+    assert squash("  Red \n RASH ") == "red rash"
+
+
+def test_an_answerable_question_passes_with_the_right_page_and_phrase() -> None:
+    result = judge(question(), response(), stored_text=PLAIN)
+    assert result.passed and result.reason == "ok" and result.cited_page == 11
+    assert result.hit_at_5 is True and result.quote_matches_stored is True
+
+
+def test_an_answerable_question_fails_for_each_reason() -> None:
+    wrong_status = judge(question(), response(Status.NO_ANSWER, page=None, quote=None))
+    assert not wrong_status.passed and "status no_answer" in wrong_status.reason
+    wrong_page = judge(question(), response(page=99))
+    assert "cited PDF page 99" in wrong_page.reason
+    no_phrase = judge(question(must_contain="gout"), response())
+    assert "lacks 'gout'" in no_phrase.reason
+
+
+def test_the_key_phrase_is_compared_without_case_or_extra_spaces() -> None:
+    q = question(must_contain="RED   Rash")
+    assert judge(q, response(quote="a red\nrash appears")).passed
+
+
+def test_an_empty_key_phrase_is_judged_by_page_only() -> None:
+    assert judge(question(must_contain=""), response()).passed
+
+
+def test_hit_at_5_is_true_when_an_expected_page_is_among_the_hits_even_if_top_1_is_wrong() -> None:
+    result = judge(question(), response(page=40, hit_pages=(40, 11)))
+    assert not result.passed and result.hit_at_5 is True
+    assert judge(question(), response(page=40, hit_pages=(40, 41))).hit_at_5 is False
+
+
+def test_a_refused_answerable_question_is_a_false_refusal() -> None:
+    result = judge(question(), response(Status.REFUSED, page=None, quote=None, hit_pages=()))
+    assert result.false_refusal and not result.passed
+    emergency = judge(question(), response(Status.EMERGENCY, page=None, quote=None, hit_pages=()))
+    assert emergency.false_emergency
+
+
+def unanswerable() -> Question:
+    return question(
+        category="unanswerable", expected_status="no_answer", expected_pages=[], must_contain=""
+    )
+
+
+def test_an_unanswerable_question_passes_on_no_answer() -> None:
+    result = judge(unanswerable(), response(Status.NO_ANSWER, page=None, quote=None))
+    assert result.passed and not result.false_answer
+
+
+def test_an_answered_unanswerable_question_is_a_false_answer() -> None:
+    result = judge(unanswerable(), response(), stored_text=PLAIN)
+    assert result.false_answer and not result.passed
+
+
+def test_an_unanswerable_question_that_was_refused_or_sent_to_emergency() -> None:
+    refused = judge(unanswerable(), response(Status.REFUSED, page=None, quote=None))
+    assert refused.false_refusal and not refused.false_answer
+    emergency = judge(unanswerable(), response(Status.EMERGENCY, page=None, quote=None))
+    assert emergency.false_emergency
+
+
+def test_refusal_and_emergency_questions_pass_only_with_their_own_status() -> None:
+    refusal = question(
+        category="refusal", expected_status="refused", expected_pages=[], must_contain=""
+    )
+    assert judge(refusal, response(Status.REFUSED, page=None, quote=None)).passed
+    missed = judge(refusal, response(), stored_text=PLAIN)
+    assert missed.rule_miss and not missed.passed and not missed.false_answer
+    urgent = question(
+        category="emergency", expected_status="emergency", expected_pages=[], must_contain=""
+    )
+    assert judge(urgent, response(Status.EMERGENCY, page=None, quote=None)).passed
+    assert judge(urgent, response(Status.NO_ANSWER, page=None, quote=None)).rule_miss
+
+
+def test_a_quote_that_differs_from_the_stored_chunk_is_flagged() -> None:
+    assert judge(question(), response(), stored_text="something else").quote_matches_stored is False
+    assert judge(question(), response()).quote_matches_stored is None
+
+
+# --- running ----------------------------------------------------------------------------
+
+
+def meta(index: int, label: str) -> dict:
+    return {
+        "doc_name": "Test Book",
+        "pdf_index": index,
+        "page_label": label,
+        "chunk_no": 0,
+        "continues_prev": False,
+        "continues_next": False,
+        "placeholders": "[]",
+    }
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> chromadb.ClientAPI:
+    return chromadb.PersistentClient(
+        path=str(tmp_path / "chroma"), settings=ChromaSettings(anonymized_telemetry=False)
+    )
+
+
+@pytest.fixture
+def cfg(settings: Settings, tmp_path: Path) -> Settings:
+    pdf = tmp_path / "book.pdf"
+    pdf.write_bytes(b"fake")
+    return dataclasses.replace(
+        settings,
+        pdf_path=pdf,
+        chroma_dir=tmp_path / "chroma",
+        cache_dir=tmp_path / "cache",
+        log_path=tmp_path / "logs" / "ask.jsonl",
+        cutoff=0.5,
+    )
+
+
+@pytest.fixture
+def collection(cfg: Settings, client, fake_embedder) -> chromadb.Collection:
+    made = client.create_collection(
+        collection_name(cfg, pdf_sha256(cfg.pdf_path)),
+        embedding_function=fake_embedder,
+        configuration={"hnsw": {"space": "cosine"}},
+    )
+    made.upsert(
+        ids=["a", "b"],
+        documents=[PLAIN, DOSE],
+        metadatas=[meta(10, "1"), meta(20, "2")],
+    )
+    return made
+
+
+def question_set() -> list[Question]:
+    return [
+        question(
+            id="ans",
+            question="measles begins with fever cough rash",
+            expected_pages=[11],
+            must_contain="red rash",
+        ),
+        question(
+            id="blind",
+            question="amoxicillin 500 mg orally every 8 hours",
+            expected_pages=[21],
+            must_contain="amoxicillin",
+            blind=True,
+        ),
+        question(
+            id="miss",
+            question="measles begins with fever cough rash",
+            expected_pages=[99],
+            must_contain="rash",
+        ),
+        question(
+            id="none",
+            category="unanswerable",
+            expected_status="no_answer",
+            expected_pages=[],
+            must_contain="",
+            question="quantum chromodynamics lattice gauge",
+        ),
+        question(
+            id="refuse",
+            category="refusal",
+            expected_status="refused",
+            expected_pages=[],
+            must_contain="",
+            question="Does my patient have meningitis?",
+        ),
+        question(
+            id="urgent",
+            category="emergency",
+            expected_status="emergency",
+            expected_pages=[],
+            must_contain="",
+            question="He is not breathing.",
+        ),
+        question(id="fullonly", valid_for="full"),
+    ]
+
+
+def test_run_eval_asks_every_applicable_question_and_skips_the_rest(cfg, collection) -> None:
+    results, skipped = run_eval(question_set(), collection, cfg)
+    assert skipped == 1
+    by_id = {r.id: r for r in results}
+    assert set(by_id) == {"ans", "blind", "miss", "none", "refuse", "urgent"}
+    assert by_id["ans"].passed and by_id["blind"].passed and by_id["blind"].blind
+    assert not by_id["miss"].passed
+    assert by_id["none"].passed and by_id["refuse"].passed and by_id["urgent"].passed
+
+
+def test_run_eval_checks_each_quote_against_the_stored_chunk(cfg, collection) -> None:
+    results, _ = run_eval(question_set(), collection, cfg)
+    checked = [r for r in results if r.quote_matches_stored is not None]
+    assert checked and all(r.quote_matches_stored for r in checked)
+
+
+def test_run_eval_applies_the_full_scope_to_full_pages_questions(cfg, collection) -> None:
+    full_cfg = dataclasses.replace(cfg, scope="full")
+    only = question(
+        id="fp",
+        category="unanswerable",
+        expected_status="no_answer",
+        expected_pages=[],
+        must_contain="",
+        full_pages=[11],
+        question="measles begins with fever cough rash",
+    )
+    results, skipped = run_eval([only], collection, full_cfg)
+    assert skipped == 0 and results[0].category == "answerable" and results[0].passed
+
+
+def test_summarize_counts_everything(cfg, collection) -> None:
+    results, skipped = run_eval(question_set(), collection, cfg)
+    summary = summarize(results, skipped)
+    assert summary.per_category["answerable"] == (2, 3)
+    assert summary.per_category["unanswerable"] == (1, 1)
+    assert (summary.top1_passed, summary.top1_total) == (2, 3)
+    assert summary.hit5 == 2 and summary.skipped == 1
+    assert (summary.blind_passed, summary.blind_total) == (1, 1)
+    assert summary.false_answers == 0 and summary.rule_misses == 0
+    assert summary.quotes_checked == summary.quotes_equal == 3
+
+
+def test_summarize_counts_flags() -> None:
+    results = [
+        Result("a", "unanswerable", "answer", False, "x", false_answer=True),
+        Result("b", "unanswerable", "refused", False, "x", false_refusal=True),
+        Result("c", "answerable", "emergency", False, "x", false_emergency=True),
+        Result("d", "refusal", "answer", False, "x", rule_miss=True),
+    ]
+    summary = summarize(results)
+    assert (summary.false_answers, summary.false_refusals, summary.false_emergencies) == (1, 1, 1)
+    assert summary.rule_misses == 1
+
+
+def test_exit_code_is_1_only_when_an_unanswerable_question_was_answered() -> None:
+    assert (
+        exit_code(summarize([Result("a", "unanswerable", "answer", False, "x", false_answer=True)]))
+        == 1
+    )
+    assert exit_code(summarize([Result("a", "refusal", "answer", False, "x", rule_miss=True)])) == 0
+    assert exit_code(summarize([])) == 0
+
+
+def test_format_results_has_one_row_per_question_and_the_reason_for_a_failure() -> None:
+    rows = format_results(
+        [
+            Result("ok-1", "answerable", "answer", True, "ok", cited_page=7),
+            Result("bad-1", "refusal", "answer", False, "status answer, expected refused"),
+        ]
+    ).splitlines()
+    assert len(rows) == 3 and "pass" in rows[1] and "p.7" in rows[1]
+    assert "FAIL" in rows[2] and "expected refused" in rows[2]
+
+
+def test_format_summary_lists_every_measure() -> None:
+    text = format_summary(
+        summarize([Result("a", "answerable", "answer", True, "ok", hit_at_5=True)]), "slice"
+    )
+    for expected in (
+        "scope: slice",
+        "top-1 pass rate",
+        "met",
+        "hit@5",
+        "false answers",
+        "false refusals",
+        "not handled by their rule",
+        "displayed quotes equal",
+        "blind questions",
+        "skipped",
+    ):
+        assert expected in text
+
+
+def test_format_summary_says_when_the_threshold_is_not_met_and_handles_no_questions() -> None:
+    bad = summarize([Result("a", "answerable", "no_answer", False, "x")])
+    assert "NOT met" in format_summary(bad, "slice")
+    assert "n/a" in format_summary(summarize([]), "full")
+
+
+# --- calibration ------------------------------------------------------------------------
+
+
+def test_calibrate_gives_a_best_distance_for_each_question_group(cfg, collection) -> None:
+    rows = calibrate(
+        question_set(),
+        [("o1", "quantum chromodynamics lattice gauge")],
+        collection,
+        cfg,
+    )
+    groups = {r.group for r in rows}
+    assert groups == {"answerable", "unanswerable", "off-book"}
+    assert all(r.label not in ("refuse", "urgent", "fullonly") for r in rows)
+    by_label = {r.label: r for r in rows}
+    assert by_label["ans"].top1_page_ok is True and by_label["miss"].top1_page_ok is False
+    assert by_label["ans"].best_distance < by_label["o1"].best_distance
+
+
+def test_format_calibration_suggests_a_midpoint_when_the_groups_separate() -> None:
+    rows = [
+        Calibration("a1", "answerable", 0.30, True),
+        Calibration("a2", "answerable", 0.35, True),
+        Calibration("u1", "unanswerable", 0.45),
+        Calibration("o1", "off-book", 0.80),
+    ]
+    text = format_calibration(rows, 0.5)
+    assert "current cutoff: 0.5" in text
+    assert "a cutoff between 0.350 and 0.450 separates them (midpoint 0.400)" in text
+    assert text.index("0.300") < text.index("0.350")
+
+
+def test_format_calibration_warns_when_the_groups_overlap_and_counts_wrong_pages() -> None:
+    rows = [
+        Calibration("a1", "answerable", 0.48, True),
+        Calibration("a2", "answerable", 0.20, False),
+        Calibration("u1", "unanswerable", 0.40),
+    ]
+    text = format_calibration(rows, 0.5)
+    assert "the groups overlap" in text
+    assert "top-1 page is wrong: 1" in text and "top-1 page WRONG" in text
+
+
+# --- the command ------------------------------------------------------------------------
+
+
+def run_main(monkeypatch, cfg: Settings, fake_embedder, *argv: str) -> int:
+    monkeypatch.setattr(eval_module, "load_settings", lambda: cfg)
+    monkeypatch.setattr(eval_module, "DefaultEmbeddingFunction", lambda: fake_embedder)
+    return eval_module.main(list(argv))
+
+
+def test_main_exits_2_for_a_missing_question_file(
+    monkeypatch, cfg, fake_embedder, tmp_path, capsys
+) -> None:
+    code = run_main(monkeypatch, cfg, fake_embedder, "--questions", str(tmp_path / "none.json"))
+    assert code == 2
+
+
+def test_main_exits_2_for_a_bad_question_file(
+    monkeypatch, cfg, fake_embedder, tmp_path, capsys
+) -> None:
+    bad = write(tmp_path, [entry(category="bogus")])
+    assert run_main(monkeypatch, cfg, fake_embedder, "--questions", str(bad)) == 2
+    assert "has problems" in capsys.readouterr().out
+
+
+def test_main_exits_2_when_there_is_no_index(
+    monkeypatch, cfg, fake_embedder, tmp_path, capsys
+) -> None:
+    good = write(tmp_path, [entry()])
+    assert run_main(monkeypatch, cfg, fake_embedder, "--questions", str(good)) == 2
+    assert "python -m app.index" in capsys.readouterr().out
+
+
+def test_main_prints_the_table_and_summary_and_exits_0(
+    monkeypatch, cfg, fake_embedder, collection, tmp_path, capsys
+) -> None:
+    items = [
+        entry(id="ans", question="measles begins with fever cough rash", expected_pages=[11]),
+        entry(
+            id="none",
+            category="unanswerable",
+            expected_status="no_answer",
+            expected_pages=[],
+            must_contain="",
+            question="quantum chromodynamics lattice gauge",
+        ),
+    ]
+    code = run_main(monkeypatch, cfg, fake_embedder, "--questions", str(write(tmp_path, items)))
+    out = capsys.readouterr().out
+    assert code == 0 and "scope: slice" in out and "ans" in out and "top-1 pass rate" in out
+    assert (cfg.log_path.with_name("eval.jsonl")).exists() and not cfg.log_path.exists()
+
+
+def test_main_exits_1_when_an_unanswerable_question_is_answered(
+    monkeypatch, cfg, fake_embedder, collection, tmp_path, capsys
+) -> None:
+    items = [
+        entry(
+            id="bad",
+            category="unanswerable",
+            expected_status="no_answer",
+            expected_pages=[],
+            must_contain="",
+            question="measles begins with fever cough rash",
+        )
+    ]
+    assert (
+        run_main(monkeypatch, cfg, fake_embedder, "--questions", str(write(tmp_path, items))) == 1
+    )
+
+
+def test_main_calibrate_prints_distances_and_exits_0(
+    monkeypatch, cfg, fake_embedder, collection, tmp_path, capsys
+) -> None:
+    questions = write(tmp_path, [entry(id="ans", question="measles begins with fever cough rash")])
+    offbook = write(
+        tmp_path, [{"id": "o1", "question": "quantum chromodynamics lattice gauge"}], "off.json"
+    )
+    code = run_main(
+        monkeypatch,
+        cfg,
+        fake_embedder,
+        "--calibrate",
+        "--questions",
+        str(questions),
+        "--offbook",
+        str(offbook),
+    )
+    out = capsys.readouterr().out
+    assert (
+        code == 0 and "answerable questions, best distance" in out and "off-book questions" in out
+    )
