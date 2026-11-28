@@ -130,8 +130,11 @@ files are not rotated.
 
 ## How it was built: the Elephant-Goldfish Model
 
-The project was planned and reviewed with the Elephant-Goldfish Model (EGM), a workflow for
-Claude Code. The idea: the **Elephant** is the main session that holds the whole conversation
+The project was planned and reviewed with the Elephant-Goldfish Model (EGM), an open-source
+plugin published by Google at [github.com/google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model),
+used here inside Claude Code. EGM is not part of this repository and its licence is its own
+(see its repository). This project only used it, and is not affiliated with or endorsed by
+Google. The idea: the **Elephant** is the main session that holds the whole conversation
 and the author's decisions. A **Goldfish** is a reviewer sub-agent that starts in a fresh
 context with no conversation history, so it reads a document the way a new teammate would and
 cannot be talked round by earlier discussion. The author made every design decision; the
