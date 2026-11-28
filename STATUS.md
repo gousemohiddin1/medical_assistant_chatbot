@@ -12,8 +12,9 @@
 - Nothing. The working tree is clean after the last commit.
 
 ## Next
-0. **How to resume:** everything is built, measured, documented and committed. Optional ideas, none started: (a) 20 more author-written questions, mostly unanswerable and near-miss, to firm up the 1.75 cutoff (it rests on 14 and 8 unanswerable questions); (b) overlapping chunks for the "key fact in a neighbouring chunk" failures (needs a re-index and the eval adoption rule); (c) the splitter-after-numbers and `page_label` items, skipped (see the log); (d) dashboards, alerts and log rotation, not built.
-1. To run the app: README Setup; `uvicorn app.main:app --host 127.0.0.1 --port 8001`, then `streamlit run ui/streamlit_app.py`. Default is fully local; `CLINIC_SELECTOR=llm` sends text to OpenRouter.
+0. **How to resume (retrieval plan, see README "Next step"):** the ceiling is retrieval: hit@5 is 88% slice and 81% full, the right chunk is in the top 10 for 25/25 and 29/31. Order: (1) 20 more author questions, (2) pool of 10 for the re-ranker and the model selector (needs the author's approval to change the "top 5 only" rule), (3) better local embedder, (4) hybrid keyword search, (5) query rewriting or HyDE with a frontier model (question only), (6) overlapping chunks. Adoption rule: 0 false answers, top-1 not worse on either scope, a gain of several questions. Nothing started.
+1. Earlier state: everything is built, measured, documented and committed. Optional ideas, none started: (a) 20 more author-written questions, mostly unanswerable and near-miss, to firm up the 1.75 cutoff (it rests on 14 and 8 unanswerable questions); (b) overlapping chunks for the "key fact in a neighbouring chunk" failures (needs a re-index and the eval adoption rule); (c) the splitter-after-numbers and `page_label` items, skipped (see the log); (d) dashboards, alerts and log rotation, not built.
+2. To run the app: README Setup; `uvicorn app.main:app --host 127.0.0.1 --port 8001`, then `streamlit run ui/streamlit_app.py`. Default is fully local; `CLINIC_SELECTOR=llm` sends text to OpenRouter.
 
 ## Blockers / decisions
 - No blockers.
@@ -26,6 +27,7 @@
 - Git: branch `main`, local identity for this repo only. `.env`, `data/` and the PDF are not tracked.
 
 ## Log
+- 2026-11-27: README gained a "Limitations and what did not work" section and a "Next step: fix the retrieval misses" plan; STATUS.md Next updated.
 - 2026-11-27: STATUS.md and CLAUDE.md refreshed; timing and the log summary committed.
 - 2026-11-26: Timing and log summary: `total_ms/search_ms/rerank_ms/select_ms` in the trace, log line and Why panel; `app/logs.py` (`python -m app.logs`); 617 tests. Local full-book eval: total median 58 ms, p95 69 ms; search 39 ms; re-rank 20 ms.
 - 2026-11-26: Splitter and `page_label` review items measured and skipped by the author (digit guard blocks about 1,900 of 88,000 cuts; fix would only remove 3 oversize chunks; `page_label` is 13 s of 4m44s). Reopen only with a rebuild, `cleanup_version` 2 and the eval adoption rule.

@@ -5,6 +5,9 @@ medical reference PDF (the Merck Manual, 19th edition, kept in `data/`) and answ
 with a verbatim quote and its page. Local use only. Not for real patient use and not medical
 advice. The PDF and the search index are git-ignored and never committed.
 
+**Status:** a finished learning prototype, not a production system. Accuracy is 64-65% top-1 on a small
+test set; see [Limitations and what did not work](#limitations-and-what-did-not-work).
+
 Design: `docs/designs/clinic_reference_assistant.md`. Spike results:
 `docs/designs/spike_decisions.md`. Project rules: `CLAUDE.md`. Current state and how to resume:
 `STATUS.md`.
@@ -196,6 +199,94 @@ The design's 70% top-1 target is not met; the author accepted that. The model se
 the question and the top 5 chunks to OpenRouter, so it is off by default. It did not clearly
 beat the local re-ranker, which is why the re-ranker stays the default. The question set is
 small, so differences of one question are within noise.
+
+## Limitations and what did not work
+
+This is a learning project and a prototype. Please read this before relying on any number above.
+
+**Accuracy**
+- **About one answerable question in three gets the wrong passage.** Top-1 is 64% (slice) and
+  65% (full book), against a 70% target that was not met. hit@5 (the right page is among the
+  top 5) is 88% and 81%, so some misses are retrieval misses that no re-ranker can fix.
+- **Typical failures:** the right page but the key fact sits in a neighbouring chunk; a
+  near-miss question gets the passage of the similar topic; a blind question whose right page
+  was not in the top 5 at all.
+- **The model selector did not clearly help.** Haiku gave 19 and 20, Sonnet 20 and 21, against 16
+  and 20 for the local re-ranker. One question is a 3 to 4 point swing, so the full-book
+  difference is within noise. Haiku also did worse on one blind question (3 of 5 on the slice,
+  against 4 of 5 for the re-ranker), and Sonnet's calls failed 2 times in about 39 on each
+  scope (it needs a looser tool-call setting). A model call also sends text to a third party.
+
+**How little was measured**
+- **Small test set.** 25 (slice) and 31 (full book) answerable questions, 14 and 8 unanswerable
+  ones, and only 5 blind ones. The author wrote them, and all but the 5 blind ones were used while tuning.
+- **"0 false answers" is a claim about these questions only.** The 1.75 score cutoff sits in a
+  gap measured on just those unanswerable questions, so a new unanswerable question could
+  still get an answer.
+- **The judge is simple:** the cited page is expected and a key phrase is in the quote. It
+  does not check that the passage fully answers the question.
+- **No clinician has reviewed anything,** and no real clinic workflow was tested.
+
+**Limits of the source and the extraction**
+- **Tables and figures are not in the PDF,** only one-line placeholders (872 tables and 213
+  figures). Anything that lives in a table cannot be quoted, and the app says so.
+- **Chunks never cross a page.** An estimated 18% of chunks that contain a dose are cut at a page
+  edge (the limit was 2%), and about 5% have the dose itself split. The app shows a "may continue" note and a snippet of the next page, which is a workaround
+  and not a fix.
+- **Extraction artefacts remain:** superscripts and subscripts come out with a space ("H 1
+  blockers"), and paragraph detection was tried and dropped as unreliable, so chunks are
+  sentence-based.
+- **Known, skipped issue:** the sentence splitter does not cut after a number followed by a
+  period, which merges some sentences and leaves 3 chunks over the 800-character limit.
+- **Only English, and only this one book.**
+
+**Safety rules**
+- **The refusal and emergency rules are hand-written patterns,** not a clinical triage system.
+  A review found phrasings they missed (some suicidal and current-patient phrasings), which
+  were then fixed, so others may remain. They also over-trigger on purpose in places, for
+  example "How is a patient having chest pain evaluated?" gets the emergency reply.
+- **The app is not medical advice** and must not be used for real patient decisions.
+
+**Operations**
+- **No authentication, rate limits, dashboards or alerts,** and log files are not rotated. It
+  is a single-user tool that listens on localhost only.
+- **The evaluation is run by hand,** not by a build that fails on a regression.
+- **Not verified:** OpenRouter's and Anthropic's data-retention policies, and the licence of
+  the re-ranker model (believed Apache-2.0).
+- **One mistake along the way:** a test once read the real `.env` and made live model calls. It
+  cost cents and was fixed, and tests no longer read `.env`.
+
+## Next step: fix the retrieval misses (planned, not started)
+
+The biggest remaining weakness is retrieval. The search keeps only the 5 closest passages, and
+the re-ranker or model can only choose among those 5. If the right passage is not in the 5,
+nothing after the search can recover it. The right page is in the top 5 for 88% (slice) and 81%
+(full book) of the questions, so that is the ceiling today, against 64-65% reached. Earlier
+measurements found the right passage in the top 10 for 25 of 25 (slice) and 29 of 31 (full book),
+so a wider net recovers most of the misses.
+
+The approach, in the order to try it. Each step is measured with the same evaluation, and kept
+only if there are still 0 false answers, top-1 is not worse on either scope, and it gains several
+questions (one question is within noise on this small set):
+
+1. **Write about 20 more questions first,** mostly unanswerable and near-miss ones, so a gain
+   can be told from noise and the 1.75 cutoff rests on more than 14 and 8 unanswerable questions.
+2. **Widen the candidate pool from 5 to 10** and let the re-ranker and the model pick from it.
+   No new library. This changes the earlier rule "send only the top 5 chunks to the model", so
+   it needs the author's approval.
+3. **A better local embedding model** (run with the same `onnxruntime` stack as the re-ranker),
+   which finds better candidates. It means a re-index.
+4. **Hybrid search:** keyword matching added to the meaning-based search, to bring in passages
+   that contain the exact medical term.
+5. **Query rewriting with a frontier model:** it rewrites the question into the book's wording,
+   or writes a short imaginary answer that is used only for searching. Only the question leaves
+   the machine, never book text, and the quote is still the stored passage. The patient-details
+   screen would still apply. This is the strongest option and the one with the most moving parts.
+6. **Overlapping chunks,** for the cases where the key fact sits in a neighbouring chunk. It
+   means a re-index.
+
+Not planned: sending the whole book to a model. It is far too large for one request and breaks
+the rule that book text is sent in small pieces only.
 
 ## Licence
 
