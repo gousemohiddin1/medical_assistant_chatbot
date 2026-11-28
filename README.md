@@ -171,3 +171,9 @@ The design's 70% top-1 target is not met; the author accepted that. The model se
 the question and the top 5 chunks to OpenRouter, so it is off by default. It did not clearly
 beat the local re-ranker, which is why the re-ranker stays the default. The question set is
 small, so differences of one question are within noise.
+
+## Licence
+
+The code is released under the MIT licence (see `LICENSE`). The licence covers this code only:
+it gives no rights to the reference book, which is not included, or to the re-ranker model,
+which has its own licence and is downloaded separately.
