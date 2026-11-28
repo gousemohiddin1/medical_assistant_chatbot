@@ -315,6 +315,10 @@ The script prints one pass/fail row per question, then:
 
 The question files hold page numbers and short key phrases, not book passages, so they can be committed. `tests/offbook_questions.json` holds the extra off-book questions used for the cutoff and can be generated.
 
+### Timing and the log summary (added 2026-11-26)
+
+`ask()` times the request with `time.perf_counter`: `total_ms` for every response, and `search_ms` (which includes embedding the question), `rerank_ms` and `select_ms` for the stages that ran (a stage that did not run is left out). The times are in the trace and in the log line under `timing_ms`; they hold no question text. `python -m app.logs` (`app/logs.py`) reads `ask.jsonl` (or `eval.jsonl` with `--eval`, or `--file PATH`) and prints request counts by status, rules fired, gate and selector, selector failures by reason, the median, 95th percentile (nearest rank) and longest time per stage, and the model tokens. Exit code 2 when there is no log. Older log lines without timings are counted but add no timings.
+
 ### Milestone 2: a model picks a chunk ID, through OpenRouter (designed 2026-11-26, revised same day for OpenRouter; author-approved)
 
 **Goal.** After the same rules, search and re-ranking as Step A, an Anthropic model (reached through OpenRouter) picks one of the top 5 chunks by id, or `none`. Its choice is compared with the Step A answers (cosine only, and cosine plus re-ranker) on the same questions. The author adopts it as the default only if it has no more false answers than the re-ranker gate and a clearly higher top-1 rate.

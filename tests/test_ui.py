@@ -365,3 +365,11 @@ def test_reading_the_env_file_never_puts_a_key_into_the_environment(tmp_path, mo
 
 def test_the_start_hint_names_the_port_of_the_api_address() -> None:
     assert f"--port {ui.urlparse(ui.API_URL).port or 8001}" in ui.START_API
+
+
+def test_why_summary_shows_the_time_and_its_stages() -> None:
+    timed = {**TRACE, "total_ms": 58.2, "search_ms": 39.3, "rerank_ms": 20.5}
+    assert "Time: 58 ms (search 39, re-rank 20 ms)" in ui.why_summary(other("answer", trace=timed))
+    only_total = {**TRACE, "total_ms": 1.2}
+    assert "Time: 1 ms" in ui.why_summary(other("refused", trace=only_total))
+    assert not any(line.startswith("Time:") for line in ui.why_summary(other("answer")))

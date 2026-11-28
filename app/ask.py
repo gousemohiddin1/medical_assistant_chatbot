@@ -9,6 +9,7 @@ import json
 import logging
 import sys
 import threading
+import time
 import uuid
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -91,6 +92,11 @@ class Trace(BaseModel):
     selector_error: str | None = None  # a short reason code when the model call failed
     tokens_sent: int | None = None
     tokens_received: int | None = None
+    # Milliseconds. search_ms includes embedding the question; a stage that did not run is None.
+    total_ms: float | None = None
+    search_ms: float | None = None
+    rerank_ms: float | None = None
+    select_ms: float | None = None
     question_chars: int  # the length only: the question text is never in a trace
 
 
@@ -190,6 +196,11 @@ def answer_from(hit: Hit, raw_pages: dict[int, str] | None) -> dict:
     }
 
 
+def elapsed_ms(since: float) -> float:
+    """Milliseconds since a `time.perf_counter()` reading, to one decimal."""
+    return round((time.perf_counter() - since) * 1000, 1)
+
+
 def trace_hits(hits: list[Hit]) -> list[TraceHit]:
     return [
         TraceHit(
@@ -220,6 +231,7 @@ def ask(
     that pick decides alone. If the model call fails, the answer falls back to the gate above and
     the trace says so. The model never writes the quote: the stored chunk is printed.
     """
+    started = time.perf_counter()
     request_id = uuid.uuid4().hex
     verdict = check_question(question)
     trace = Trace(
@@ -235,13 +247,17 @@ def ask(
             status=Status.UNAVAILABLE, request_id=request_id, message=UNAVAILABLE, trace=trace
         )
     else:
+        stage = time.perf_counter()
         hits = search(collection, question, settings.top_k)
+        trace.search_ms = elapsed_ms(stage)
         if reranker is not None and hits:
+            stage = time.perf_counter()
             try:
                 hits = rerank(reranker, question, hits)
                 trace.gate, trace.cutoff = "rerank", settings.rerank_cutoff
             except Exception:  # noqa: BLE001 - a scorer failure must fall back to Step A, not crash
                 print("warning: the re-ranker failed; using cosine distance", file=sys.stderr)
+            trace.rerank_ms = elapsed_ms(stage)
         trace.hits = trace_hits(hits)
         if trace.gate == "rerank":
             best = within_score(hits, settings.rerank_cutoff)
@@ -252,7 +268,9 @@ def ask(
                 # Nothing leaves the machine: the local answer stands and the trace says why.
                 trace.selector, trace.selector_error = "withheld", "patient_details"
             else:
+                stage = time.perf_counter()
                 best = select_hit(selector, question, hits, trace, best)
+                trace.select_ms = elapsed_ms(stage)
         if best is None:
             response = AskResponse(
                 status=Status.NO_ANSWER, request_id=request_id, message=NO_ANSWER, trace=trace
@@ -264,6 +282,7 @@ def ask(
                 trace=trace,
                 **answer_from(best, raw_pages),
             )
+    response.trace.total_ms = elapsed_ms(started)
     try:
         log_trace(response, settings, question)
     except Exception:  # noqa: BLE001 - logging is best effort and must not change the answer
@@ -342,6 +361,16 @@ def log_trace(response: AskResponse, settings: Settings, question: str | None = 
         record["selector_error"] = response.trace.selector_error
         record["tokens_sent"] = response.trace.tokens_sent
         record["tokens_received"] = response.trace.tokens_received
+    record["timing_ms"] = {
+        name: value
+        for name, value in (
+            ("total", response.trace.total_ms),
+            ("search", response.trace.search_ms),
+            ("rerank", response.trace.rerank_ms),
+            ("select", response.trace.select_ms),
+        )
+        if value is not None
+    }
     record["cutoff"] = response.trace.cutoff
     record["question_chars"] = response.trace.question_chars
     if settings.debug and question is not None:

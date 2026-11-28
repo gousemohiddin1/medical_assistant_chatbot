@@ -121,6 +121,17 @@ def why_summary(response: dict) -> list[str]:
     lines.append(
         f"Cutoff: {trace['cutoff']}; question length: {trace['question_chars']} characters"
     )
+    if trace.get("total_ms") is not None:
+        stages = ", ".join(
+            f"{label} {trace[key]:.0f}"
+            for label, key in (
+                ("search", "search_ms"),
+                ("re-rank", "rerank_ms"),
+                ("model", "select_ms"),
+            )
+            if trace.get(key) is not None
+        )
+        lines.append(f"Time: {trace['total_ms']:.0f} ms" + (f" ({stages} ms)" if stages else ""))
     if not trace["hits"]:
         lines.append("No search was run." if response["status"] != "no_answer" else "No hits.")
     return lines

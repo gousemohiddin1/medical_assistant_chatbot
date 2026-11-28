@@ -80,6 +80,7 @@ The other settings (chunk sizes, excluded pages, slice ranges, cutoffs) live in 
 | Evaluate | `python -m app.eval [--calibrate] [--no-rerank]` |
 | Compare Step A with the model (sends text to OpenRouter) | `python -m app.eval --compare [--model ID ...] [--tool-choice auto]` |
 | Download the re-ranker model (once, ~91 MB) | `python -m app.rerank --download` |
+| Summarize the request log | `python -m app.logs [--eval] [--file PATH]` |
 
 Start the API first, then the UI. The API uses port 8001 because port 8000 is often taken by
 other projects. If 8001 is also in use, start the API on another port and tell the UI where it is
@@ -105,13 +106,24 @@ streamlit run ui/streamlit_app.py
 
 - By default nothing leaves the machine.
 - Logs go to `data/logs/` (`ask.jsonl`, and `eval.jsonl` for evaluation runs). They hold the
-  status, the rule, the passage ids, scores and the question length, never the question text
-  unless `CLINIC_DEBUG=1`.
+  status, the rule, the passage ids, scores, the time each stage took and the question length,
+  never the question text unless `CLINIC_DEBUG=1`.
 - Do not type real patient details. The selector is off by default. When on, the question and
   the top 5 passages go to OpenRouter and on to Anthropic. A question that looks like it holds a
   person's details (my, his, her, an age, a name, an email, a long number) is not sent: the local
   answer is used and the "Why" panel says so. Retention policies of OpenRouter and Anthropic were
   not checked.
+
+## Observability
+
+Every request writes one JSON line (see Privacy) and returns the same detail in its `trace`.
+The "Why this result" panel shows it: the rule, the gate, the top passages with scores, the
+cutoff, the model's pick or fallback, and the time taken (total, search, re-rank, model).
+`search` includes embedding the question. `python -m app.logs` summarizes a log file: how many
+questions ended in each status, which rules fired, which gate and selector were used, the median,
+95th-percentile and longest time per stage, and model tokens. `GET /health` shows whether the
+index, the re-ranker and the selector are ready. There are no dashboards or alerts, and the log
+files are not rotated.
 
 ## Project layout
 
@@ -126,6 +138,7 @@ streamlit run ui/streamlit_app.py
 | `app/ask.py` | `ask()`: the order of checks, the response, the trace and the log line |
 | `app/main.py` | The FastAPI app: `POST /ask`, `GET /health` |
 | `app/eval.py` | The evaluation and the calibration and comparison reports |
+| `app/logs.py` | The request-log summary: status counts, rules, gates, latency, tokens |
 | `app/config.py` | All settings |
 | `ui/streamlit_app.py` | The page; it talks to the API and never imports `app` |
 | `tests/` | The tests, and the question files for the evaluation |

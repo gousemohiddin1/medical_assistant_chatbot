@@ -1,5 +1,6 @@
 import dataclasses
 import json
+import time
 from pathlib import Path
 
 import chromadb
@@ -654,3 +655,56 @@ def test_two_threads_asking_first_never_add_two_log_handlers(tmp_path) -> None:
         thread.join()
     logger = logging.getLogger(f"clinic.ask.{path}")
     assert len(logger.handlers) == 1
+
+
+# --- timing -------------------------------------------------------------------------------
+
+
+def test_an_answer_records_the_total_and_the_search_time(cfg, collection) -> None:
+    trace = ask(QUESTION, collection, cfg, PAGES).trace
+    assert trace.total_ms is not None and trace.search_ms is not None
+    assert 0 <= trace.search_ms <= trace.total_ms
+    assert trace.rerank_ms is None and trace.select_ms is None  # those stages did not run
+
+
+def test_the_rerank_and_select_times_appear_only_when_those_stages_run(cfg, collection) -> None:
+    trace = ask(QUESTION, collection, cfg, PAGES, scorer_for({PLAIN: 3.0}), picks("none")).trace
+    assert trace.rerank_ms is not None and trace.select_ms is not None
+    assert trace.search_ms + trace.rerank_ms + trace.select_ms <= trace.total_ms + 0.5
+
+
+def test_a_rule_answer_has_a_total_time_and_no_search_time(cfg, collection) -> None:
+    trace = ask("I am having chest pain right now", collection, cfg, PAGES).trace
+    assert trace.total_ms is not None and trace.search_ms is None
+
+
+def test_an_unavailable_answer_has_a_total_time_only(cfg) -> None:
+    trace = ask(QUESTION, None, cfg, PAGES).trace
+    assert trace.total_ms is not None and trace.search_ms is None
+
+
+def test_a_withheld_question_has_no_select_time(cfg, collection) -> None:
+    trace = ask(
+        "my measles begins with fever cough rash", collection, cfg, PAGES, None, picks("none")
+    ).trace
+    assert trace.select_ms is None and trace.search_ms is not None
+
+
+def test_the_log_line_has_the_timings_and_leaves_out_stages_that_did_not_run(
+    cfg, collection
+) -> None:
+    ask(QUESTION, collection, cfg, PAGES)
+    line = json.loads(cfg.log_path.read_text().splitlines()[-1])
+    assert set(line["timing_ms"]) == {"total", "search"}
+    assert all(isinstance(v, float) for v in line["timing_ms"].values())
+    ask(QUESTION, collection, cfg, PAGES, scorer_for({PLAIN: 3.0}), picks("plain"))
+    full = json.loads(cfg.log_path.read_text().splitlines()[-1])
+    assert set(full["timing_ms"]) == {"total", "search", "rerank", "select"}
+    assert QUESTION not in cfg.log_path.read_text()
+
+
+def test_elapsed_ms_is_rounded_to_one_decimal() -> None:
+    from app.ask import elapsed_ms
+
+    value = elapsed_ms(time.perf_counter() - 0.0123456)
+    assert value == round(value, 1) and 12 <= value < 200
