@@ -125,6 +125,31 @@ questions ended in each status, which rules fired, which gate and selector were 
 index, the re-ranker and the selector are ready. There are no dashboards or alerts, and the log
 files are not rotated.
 
+## How it was built: the Elephant-Goldfish Model
+
+The project was planned and reviewed with the Elephant-Goldfish Model (EGM), a workflow for
+Claude Code. The idea: the **Elephant** is the main session that holds the whole conversation
+and the author's decisions. A **Goldfish** is a reviewer sub-agent that starts in a fresh
+context with no conversation history, so it reads a document the way a new teammate would and
+cannot be talked round by earlier discussion. The author made every design decision; the
+Goldfish reviewers only found problems.
+
+| Step | What happened | Artifact in this repo |
+| --- | --- | --- |
+| Brainstorm | Multi-turn questions, then parallel Goldfish reviews through different lenses (design, codebase details, zoom-out, comprehension, implementation readiness, structure, inventive catalyst). 11 decisions settled. | `concepts_brief.md` |
+| Draft | The design written section by section, each approved by the author before the next. | `docs/designs/clinic_reference_assistant.md` |
+| Review, stages 5 to 9 | Zoom-out, comprehension test, critic review, intermediate zoom-out, implementation readiness. The author decided what to accept. | `zoom_out_report.md`, `comprehension_report.md`, `critic_report.md`, `intermediate_zoom_out_report.md`, `implementation_readiness_report.md` |
+| Phase 1: the spike | Measurements on the real PDF before any app code: page labels, text cleanup, chunking, embeddings, timing. It ended in a pass-or-fail gate that the author set to pass. | `docs/designs/spike_decisions.md`, `spike/` |
+| Phase 2: build | Twelve tasks, one at a time: explain, build, test, stop, commit on request. | `STATUS.md` (the log) |
+| After the build | A fresh-context code review of the finished code, then fixes. | `STATUS.md` |
+
+What the reviews changed: the zoom-out and readiness reviews pointed out that the plan depended
+on facts about the PDF nobody had measured, and that the spike had no effect on the tasks after
+it. The plan was split into a measuring spike with a pass-or-fail gate, and a build phase. The
+spike then found that tables and figures are only placeholders in this PDF and that paragraph
+detection was unreliable, which changed the chunking and the risky-text warnings. Those
+decisions are recorded in the design doc and `spike_decisions.md`.
+
 ## Project layout
 
 | Path | What it is |
