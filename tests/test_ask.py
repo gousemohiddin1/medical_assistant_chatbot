@@ -11,6 +11,7 @@ from app import ask as ask_module
 from app.ask import (
     AskResponse,
     Status,
+    alternates_for,
     ask,
     continuation_snippet,
     log_trace,
@@ -19,6 +20,7 @@ from app.ask import (
 )
 from app.config import Settings, collection_name
 from app.extract import BOOK_TITLE, Placeholder
+from app.keyword import hybrid_search
 from app.policy import (
     CONTINUES_NEXT,
     DOSE_WARNING,
@@ -442,6 +444,7 @@ def test_a_score_below_the_rerank_cutoff_is_no_answer_even_when_the_distance_is_
 
 
 def test_a_score_above_the_cutoff_answers_even_when_the_distance_is_large(cfg, collection) -> None:
+    cfg = dataclasses.replace(cfg, rare_chunks=-1)  # these words are not in the test book
     question = "zebra quantum lattice"
     assert ask(question, collection, cfg, PAGES).status == Status.NO_ANSWER
     response = ask(question, collection, cfg, PAGES, lambda q, texts: [9.0] * len(texts))
@@ -526,6 +529,7 @@ def test_none_from_the_model_is_no_answer_even_when_the_gate_would_pass(cfg, col
 
 
 def test_the_model_can_answer_when_the_gate_would_say_no(cfg, collection) -> None:
+    cfg = dataclasses.replace(cfg, rare_chunks=-1)
     question = "zebra quantum lattice"
     assert ask(question, collection, cfg, PAGES).status == Status.NO_ANSWER
     from app.select import Selection
@@ -708,3 +712,181 @@ def test_elapsed_ms_is_rounded_to_one_decimal() -> None:
 
     value = elapsed_ms(time.perf_counter() - 0.0123456)
     assert value == round(value, 1) and 12 <= value < 200
+
+
+# --- alternates -------------------------------------------------------------------------
+
+
+def hit_for(
+    chunk_id: str,
+    text: str,
+    *,
+    distance: float = 0.2,
+    index: int = 10,
+    label: str = "5",
+    placeholders: tuple = (),
+) -> Hit:
+    return Hit(
+        id=chunk_id,
+        text=text,
+        doc_name="Test Book",
+        pdf_index=index,
+        page_label=label,
+        continues_prev=False,
+        continues_next=False,
+        distance=distance,
+        placeholders=placeholders,
+    )
+
+
+def test_alternates_are_the_next_hits_in_order_and_never_the_best(cfg) -> None:
+    hits = [hit_for("a", "one"), hit_for("b", "two"), hit_for("c", "three"), hit_for("d", "four")]
+    found = alternates_for(hits[0], hits, cfg, PAGES, reranked=True)
+    assert [p.quote for p in found] == ["two", "three"]  # the default is two alternates
+
+
+def test_the_alternates_setting_changes_how_many_are_shown_and_zero_turns_them_off(cfg) -> None:
+    hits = [hit_for(c, c) for c in "abcd"]
+    one = dataclasses.replace(cfg, alternates=1)
+    zero = dataclasses.replace(cfg, alternates=0)
+    assert [p.quote for p in alternates_for(hits[0], hits, one, PAGES, True)] == ["b"]
+    assert alternates_for(hits[0], hits, zero, PAGES, True) == []
+
+
+def test_the_best_hit_can_be_anywhere_in_the_list_and_is_still_left_out(cfg) -> None:
+    hits = [hit_for("a", "one"), hit_for("b", "two"), hit_for("c", "three")]
+    found = alternates_for(hits[1], hits, cfg, PAGES, reranked=True)
+    assert [p.quote for p in found] == ["one", "three"]
+
+
+def test_a_repeated_text_is_shown_only_once_and_never_beside_itself(cfg) -> None:
+    hits = [hit_for("a", "same"), hit_for("b", "same"), hit_for("c", "other"), hit_for("d", "x")]
+    found = alternates_for(hits[0], hits, cfg, PAGES, reranked=True)
+    assert [p.quote for p in found] == ["other", "x"]
+
+
+def test_without_the_reranker_an_alternate_must_be_within_the_cosine_cutoff(cfg) -> None:
+    hits = [
+        hit_for("a", "one"),
+        hit_for("b", "far", distance=cfg.cutoff + 0.1),
+        hit_for("c", "two"),
+    ]
+    assert [p.quote for p in alternates_for(hits[0], hits, cfg, PAGES, reranked=False)] == ["two"]
+    assert [p.quote for p in alternates_for(hits[0], hits, cfg, PAGES, reranked=True)] == [
+        "far",
+        "two",
+    ]
+
+
+def test_an_alternate_has_its_own_citation_and_dose_note_and_never_the_raw_page(cfg) -> None:
+    hits = [hit_for("a", PLAIN), hit_for("b", DOSE, index=11, label="6")]
+    (passage,) = alternates_for(hits[0], hits, cfg, PAGES, reranked=True)
+    assert passage.quote == DOSE
+    assert passage.framing == "From Test Book, eBook p. 6 (PDF 12):"
+    assert passage.citation.model_dump() == {
+        "doc_name": "Test Book",
+        "page_label": "6",
+        "pdf_page": 12,
+    }
+    assert "dose" in passage.warnings and DOSE_WARNING in passage.notes
+    assert "raw_page_text" not in passage.model_dump()
+
+
+def test_an_alternate_with_a_placeholder_carries_the_placeholder_note(cfg) -> None:
+    table = (Placeholder("Table", "9-1", "Staging"),)
+    hits = [hit_for("a", PLAIN), hit_for("b", TABLE, index=12, label="7", placeholders=table)]
+    (passage,) = alternates_for(hits[0], hits, cfg, PAGES, reranked=True)
+    assert passage.placeholders[0].id == "9-1"
+    assert any("Table 9-1" in note for note in passage.notes)
+
+
+def test_an_answer_lists_the_next_best_passages_under_the_quote(cfg, collection) -> None:
+    question = "measles begins with fever cough rash"
+    reranker = scorer_for({PLAIN: 5.0, PLAIN + " x": 4.0})
+    response = ask(question, collection, cfg, PAGES, reranker)
+    assert response.status == Status.ANSWER and response.quote == PLAIN
+    assert len(response.alternates) == 2
+    assert response.alternates[0].quote == PLAIN + " x"
+    stored = set(collection.get()["documents"])
+    assert all(p.quote in stored and p.quote != PLAIN for p in response.alternates)
+
+
+def test_no_answer_refusal_emergency_and_unavailable_have_no_alternates(cfg, collection) -> None:
+    assert ask("zebra quantum lattice", collection, cfg, PAGES).alternates == []
+    assert ask("I am having chest pain right now", collection, cfg, PAGES).alternates == []
+    assert ask("anything", None, cfg, PAGES).alternates == []
+
+
+def test_alternates_do_not_change_the_quote_the_gate_or_the_log(cfg, collection) -> None:
+    question = "measles begins with fever cough rash"
+    with_alt = ask(question, collection, cfg, PAGES)
+    without = ask(question, collection, dataclasses.replace(cfg, alternates=0), PAGES)
+    assert with_alt.quote == without.quote and with_alt.trace.hits == without.trace.hits
+    lines = [json.loads(x) for x in cfg.log_path.read_text(encoding="utf-8").splitlines()]
+    assert all("alternates" not in line and "quote" not in line for line in lines)
+
+
+def test_the_reranker_reads_the_label_but_the_quote_is_the_stored_text(cfg, collection) -> None:
+    label = "Chapter 9. Skin > Measles: "
+    collection.upsert(
+        ids=["labelled"],
+        documents=["Rash starts on the face and spreads."],
+        metadatas=[{**meta(20, "12"), "context": label}],
+    )
+    seen: list[str] = []
+
+    def scorer(question: str, texts) -> list[float]:
+        seen.extend(texts)
+        return [9.0 if t.startswith(label) else 0.0 for t in texts]
+
+    response = ask("rash starts on the face and spreads", collection, cfg, PAGES, scorer)
+    assert any(t == label + "Rash starts on the face and spreads." for t in seen)
+    assert response.status == Status.ANSWER
+    assert response.quote == "Rash starts on the face and spreads."
+    assert label not in response.quote
+
+
+def test_an_answer_is_refused_when_a_rare_question_word_is_not_in_the_passage(
+    cfg, collection
+) -> None:
+    question = "measles begins with fever cough rash zymoxaban"
+    assert ask(question, collection, cfg, PAGES).status == Status.NO_ANSWER
+    off = dataclasses.replace(cfg, rare_chunks=-1)
+    response = ask(question, collection, off, PAGES)
+    assert response.status == Status.ANSWER
+    assert response.trace.missing_rare_words == 0
+
+
+def test_the_refusal_trace_counts_the_missing_words_without_naming_them(cfg, collection) -> None:
+    response = ask("measles begins with fever cough rash zymoxaban", collection, cfg, PAGES)
+    assert response.trace.missing_rare_words == 1
+    assert "zymoxaban" not in response.model_dump_json()
+
+
+def test_chunk_counts_count_chunks_not_repeats(collection) -> None:
+    from app.terms import chunk_counts
+
+    counts = chunk_counts(collection)
+    assert counts["measl"] >= 1
+    assert counts["zzzzz"] == 0
+
+
+def test_the_keyword_search_is_used_only_with_the_reranker(cfg, collection) -> None:
+    question = "measles begins with fever cough rash"
+    scorer = scorer_for({PLAIN: 9.0})
+    with_hybrid = ask(question, collection, cfg, PAGES, scorer)
+    without = ask(question, collection, dataclasses.replace(cfg, hybrid=False), PAGES, scorer)
+    assert with_hybrid.status == without.status == Status.ANSWER
+    assert with_hybrid.quote == without.quote
+    assert ask(question, collection, cfg, PAGES).trace.gate == "cosine"
+
+
+def test_hybrid_search_returns_distinct_hits_best_first(collection) -> None:
+    hits = hybrid_search(collection, "measles begins with fever cough rash", 5)
+    assert hits and len(hits) <= 5
+    assert len({h.id for h in hits}) == len(hits)
+    assert hits[0].id == "plain"
+
+
+def test_hybrid_search_of_a_blank_question_is_empty(collection) -> None:
+    assert hybrid_search(collection, "  ", 5) == []

@@ -1,6 +1,7 @@
 import dataclasses
 import json
 from pathlib import Path
+from typing import ClassVar
 
 import chromadb
 import pytest
@@ -8,6 +9,7 @@ from chromadb.config import Settings as ChromaSettings
 
 from app import index
 from app.config import Settings, collection_name, pdf_sha256
+from app.context import ContextState
 from app.extract import (
     BOOK_TITLE,
     WATERMARK_NOTICE,
@@ -27,6 +29,7 @@ from app.index import (
     split_sentences,
     write_cache,
 )
+from tests.conftest import FakeEmbedder
 
 PDF_HASH = "ab" * 32
 ABBREVIATIONS = ("e.g.", "Dr.", "Fig.")
@@ -437,3 +440,85 @@ def test_main_runs_the_index_and_prints_the_report(
     assert index.main(["--rebuild"]) == 0
     out = capsys.readouterr().out
     assert "scope: full" in out and "chunks_written:" in out and "pages_failed: 1" in out
+
+
+# --- the chapter > disease > section label -----------------------------------------------
+
+
+def labelled_page() -> Page:
+    return page(
+        4,
+        "Opening sentence of the page.",
+        "Gout",
+        "Gout is a painful joint disease with sudden attacks.",
+        "Treatment",
+        "Treatment is with colchicine or an NSAID at the first sign.",
+    )
+
+
+def test_each_chunk_carries_its_label_and_the_text_stays_unlabelled(small: Settings) -> None:
+    small = dataclasses.replace(small, chunk_max_chars=60)
+    chunks = build_chunks(labelled_page(), PDF_HASH, small, None, ContextState())
+    assert chunks[0].context == "Chapter 3. Heart Disorders: "
+    assert chunks[-1].context == "Chapter 3. Heart Disorders > Gout > Treatment: "
+    assert all("Chapter 3" not in c.text and ">" not in c.text for c in chunks)
+
+
+def test_no_label_without_a_state_or_when_the_setting_is_off(small: Settings) -> None:
+    chunks = build_chunks(labelled_page(), PDF_HASH, small)
+    assert [c.context for c in chunks] == [""] * len(chunks)
+    off = dataclasses.replace(small, context_prefix=False)
+    chunks = build_chunks(labelled_page(), PDF_HASH, off, None, ContextState())
+    assert [c.context for c in chunks] == [""] * len(chunks)
+
+
+def test_the_chunk_text_is_the_same_with_and_without_the_label(small: Settings) -> None:
+    with_label = build_chunks(labelled_page(), PDF_HASH, small, None, ContextState())
+    without = build_chunks(labelled_page(), PDF_HASH, small)
+    assert [c.text for c in with_label] == [c.text for c in without]
+    assert [c.id for c in with_label] == [c.id for c in without]
+
+
+def test_the_label_is_stored_in_the_metadata(small: Settings) -> None:
+    chunk = Chunk("id", "text", 1, "5", 0, False, False, context="Chapter 3. X > Gout: ")
+    assert chunk_metadata(chunk, small)["context"] == "Chapter 3. X > Gout: "
+    assert chunk_metadata(Chunk("id", "text", 1, "5", 0, False, False), small)["context"] == ""
+
+
+class RecordingEmbedder(FakeEmbedder):
+    """The fake embedder, remembering every text it is asked to embed."""
+
+    seen: ClassVar[list[str]] = []
+
+    def __call__(self, input):
+        RecordingEmbedder.seen = [*RecordingEmbedder.seen, *input]
+        return super().__call__(input)
+
+
+def test_the_embedder_reads_the_label_but_chroma_stores_the_text_alone(
+    small, client, monkeypatch
+) -> None:
+    RecordingEmbedder.seen = []
+    use_pages(monkeypatch, [labelled_page()])
+    report = index_pdf(small, client, RecordingEmbedder())
+    stored = client.get_collection(report.collection, embedding_function=RecordingEmbedder()).get(
+        include=["documents", "metadatas"]
+    )
+    assert stored["documents"] and all("Chapter 3" not in d for d in stored["documents"])
+    assert any(m["context"].startswith("Chapter 3. Heart Disorders") for m in stored["metadatas"])
+    embedded = [t for t in RecordingEmbedder.seen if t.startswith("Chapter 3. Heart Disorders")]
+    assert len(embedded) == len(stored["documents"])
+    for document, meta in zip(stored["documents"], stored["metadatas"], strict=True):
+        assert meta["context"] + document in embedded
+
+
+def test_the_disease_carries_over_between_pages_while_indexing(small, client, monkeypatch) -> None:
+    pages = [labelled_page(), page(5, "More about the same disease here.", label="6")]
+    use_pages(monkeypatch, pages)
+    report = index_pdf(small, client, FakeEmbedder())
+    stored = client.get_collection(report.collection, embedding_function=FakeEmbedder()).get(
+        where={"pdf_index": 5}, include=["metadatas"]
+    )
+    assert [m["context"] for m in stored["metadatas"]] == [
+        "Chapter 3. Heart Disorders > Gout > Treatment: "
+    ]

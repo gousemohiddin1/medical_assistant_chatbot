@@ -110,6 +110,11 @@ def test_notice_lines_are_the_notes_for_an_answer_and_the_message_otherwise() ->
     assert ui.notice_lines(other("no_answer", message=None)) == []
 
 
+def test_alternates_heading_counts_the_passages() -> None:
+    assert "1 more passage " in ui.alternates_heading(1)
+    assert "2 more passages" in ui.alternates_heading(2)
+
+
 def test_trace_rows_show_distance_page_and_the_cutoff_test() -> None:
     rows = ui.trace_rows(TRACE)
     assert rows[0] == {
@@ -259,6 +264,36 @@ def test_an_answer_shows_the_framing_the_notes_the_raw_text_and_the_why_panel(mo
     labels = [e.label for e in at.expander]
     assert "Show raw page text" in labels and "Why this result" in labels
     assert at.caption[-1].value == ui.NOT_MEDICAL_ADVICE
+
+
+PASSAGE = {
+    "framing": "From Test Book, eBook p. 9 (PDF 19):",
+    "quote": "Second passage with 3 mg * of a drug.",
+    "citation": {"doc_name": "Test Book", "page_label": "9", "pdf_page": 19},
+    "warnings": ["dose", "continues_prev"],
+    "notes": ["A note for the second passage."],
+    "continuation": "End of the previous page.",
+    "placeholders": [],
+}
+
+
+def test_alternates_are_shown_under_the_answer_with_their_own_citation_and_notes(
+    monkeypatch,
+) -> None:
+    fake_api(monkeypatch, READY, answer(alternates=[PASSAGE, {**PASSAGE, "continuation": None}]))
+    at = ask(page(), "What is the dose?")
+    assert not at.exception
+    assert f"**{ui.alternates_heading(2)}**" in texts(at.markdown)
+    assert "Citation: Test Book, eBook p. 9 (PDF 19)" in texts(at.caption)
+    assert "A note for the second passage." in texts(at.warning)
+    assert "From the end of the previous page (not part of the quote)" in texts(at.caption)
+
+
+def test_an_answer_without_alternates_shows_no_extra_heading(monkeypatch) -> None:
+    fake_api(monkeypatch, READY, answer())
+    at = ask(page(), "What is the dose?")
+    assert not at.exception
+    assert not any("more passage" in value for value in texts(at.markdown))
 
 
 def test_each_other_status_shows_its_own_box(monkeypatch) -> None:

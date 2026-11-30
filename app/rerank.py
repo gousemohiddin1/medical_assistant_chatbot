@@ -103,7 +103,7 @@ def load_reranker(settings: Settings) -> OnnxScorer | None:
 
 def rerank(scorer: Scorer, question: str, hits: Sequence[Hit]) -> list[Hit]:
     """The hits with a score each, best score first. Equal scores keep the cosine order."""
-    scores = scorer(question, [hit.text for hit in hits])
+    scores = scorer(question, [hit.search_text for hit in hits])
     if len(scores) != len(hits):
         raise ValueError(f"the scorer gave {len(scores)} scores for {len(hits)} chunks")
     scored = [

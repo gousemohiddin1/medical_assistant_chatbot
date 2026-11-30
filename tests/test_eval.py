@@ -7,7 +7,7 @@ import pytest
 from chromadb.config import Settings as ChromaSettings
 
 from app import eval as eval_module
-from app.ask import AskResponse, Citation, Status, Trace, TraceHit
+from app.ask import AskResponse, Citation, Passage, Status, Trace, TraceHit
 from app.config import REPO_ROOT, Settings, collection_name, pdf_sha256
 from app.eval import (
     Calibration,
@@ -23,7 +23,9 @@ from app.eval import (
     judge,
     load_offbook,
     load_questions,
+    passage_is_right,
     run_eval,
+    shown_right,
     squash,
     summarize,
 )
@@ -70,11 +72,20 @@ def question(**changes) -> Question:
     return Question(**base)
 
 
+def alt(page: int, quote: str) -> Passage:
+    return Passage(
+        framing="f",
+        quote=quote,
+        citation=Citation(doc_name="B", page_label="1", pdf_page=page),
+    )
+
+
 def response(
     status: Status = Status.ANSWER,
     page: int | None = 11,
     quote: str | None = PLAIN,
     hit_pages: tuple[int, ...] = (11, 40),
+    alternates: tuple[Passage, ...] = (),
 ) -> AskResponse:
     citation = Citation(doc_name="B", page_label="1", pdf_page=page) if page else None
     hits = [
@@ -86,6 +97,7 @@ def response(
         request_id="r" * 32,
         quote=quote,
         citation=citation,
+        alternates=list(alternates),
         trace=Trace(hits=hits, cutoff=0.5, question_chars=5),
     )
 
@@ -490,6 +502,50 @@ def test_format_summary_lists_every_measure() -> None:
         assert expected in text
 
 
+def test_passage_is_right_needs_the_expected_page_and_the_phrase() -> None:
+    q = question()
+    assert passage_is_right(q, 11, "A red rash appears.")
+    assert not passage_is_right(q, 12, "A red rash appears.")
+    assert not passage_is_right(q, 11, "A blue spot appears.")
+    assert passage_is_right(question(must_contain=""), 11, "anything")
+
+
+def test_the_right_passage_counts_when_it_is_the_best_answer_or_an_alternate() -> None:
+    q = question()
+    assert shown_right(q, response())
+    wrong_best = response(page=40, quote="Something else.", alternates=(alt(11, PLAIN),))
+    assert shown_right(q, wrong_best) and not judge(q, wrong_best).passed
+    assert not shown_right(q, response(page=40, quote="Other.", alternates=(alt(41, "x"),)))
+
+
+def test_nothing_is_shown_right_for_a_response_that_is_not_an_answer() -> None:
+    assert not shown_right(question(), response(Status.NO_ANSWER, page=None, quote=None))
+
+
+def test_judge_records_shown_right_for_answerable_questions_only() -> None:
+    q = question()
+    wrong_best = response(page=40, quote="Other.", alternates=(alt(11, PLAIN),))
+    assert judge(q, wrong_best).shown_right is True
+    assert judge(q, response(page=40, quote="Other.")).shown_right is False
+    unanswerable = question(category="unanswerable", expected_status="no_answer")
+    assert (
+        judge(unanswerable, response(Status.NO_ANSWER, page=None, quote=None)).shown_right is None
+    )
+
+
+def test_summarize_counts_the_questions_whose_right_passage_is_shown() -> None:
+    rows = [
+        Result("a", "answerable", "answer", True, "ok", shown_right=True),
+        Result("b", "answerable", "answer", False, "x", shown_right=True),
+        Result("c", "answerable", "answer", False, "x", shown_right=False),
+    ]
+    summary = summarize(rows)
+    assert (summary.top1_passed, summary.shown_right, summary.top1_total) == (1, 2, 3)
+    assert "right passage shown, best answer or alternates: 2 of 3 = 67%" in format_summary(
+        summary, "slice"
+    )
+
+
 def test_format_summary_says_when_the_threshold_is_not_met_and_handles_no_questions() -> None:
     bad = summarize([Result("a", "answerable", "no_answer", False, "x")])
     assert "NOT met" in format_summary(bad, "slice")
@@ -641,7 +697,10 @@ def score_table(table: dict[str, float]):
 def test_run_eval_passes_the_reranker_to_every_question(cfg, collection) -> None:
     # every chunk scores far above the cutoff: the unanswerable question is now (wrongly) answered
     results, _ = run_eval(
-        question_set(), collection, cfg, reranker=lambda q, texts: [9.0] * len(texts)
+        question_set(),
+        collection,
+        dataclasses.replace(cfg, rare_chunks=-1),
+        reranker=lambda q, texts: [9.0] * len(texts),
     )
     by_id = {r.id: r for r in results}
     assert by_id["none"].false_answer is True

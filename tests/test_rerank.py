@@ -264,3 +264,16 @@ def test_a_model_session_that_cannot_start_means_no_reranker(
     monkeypatch.setattr(rerank_module.onnxruntime, "InferenceSession", broken)
     assert load_reranker(cfg) is None
     assert "could not be loaded" in capsys.readouterr().err
+
+
+def test_the_scorer_reads_the_label_and_the_text_and_the_hit_keeps_its_text() -> None:
+    labelled = Hit("a", "Treatment is rest.", "Book", 1, "1", False, False, 0.3, context="Gout: ")
+    seen: list[str] = []
+
+    def scorer(question: str, texts) -> list[float]:
+        seen.extend(texts)
+        return [1.0]
+
+    (result,) = rerank(scorer, "q", [labelled])
+    assert seen == ["Gout: Treatment is rest."]
+    assert result.text == "Treatment is rest." and result.context == "Gout: "

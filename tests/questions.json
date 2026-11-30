@@ -577,5 +577,446 @@
     "must_contain": "H1 blockers",
     "valid_for": "both",
     "blind": false
+  },
+  {
+    "id": "plain-09",
+    "question": "What is the oral loading dose of N-acetylcysteine for acetaminophen poisoning?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      3541
+    ],
+    "must_contain": "140 mg/kg",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-10",
+    "question": "What is the IV dose of naloxone for opioid overdose?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1689
+    ],
+    "must_contain": "Naloxone 0.4 mg IV",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-11",
+    "question": "What is the loading dose of Mg sulfate in preeclampsia?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2845
+    ],
+    "must_contain": "4 g IV over 20 min",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-12",
+    "question": "How is tetany from hypocalcemia treated?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      983
+    ],
+    "must_contain": "10 mL of 10%",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-13",
+    "question": "What is triple therapy for H. pylori infection?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      195
+    ],
+    "must_contain": "clarithromycin 500 mg bid",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-14",
+    "question": "What systolic blood pressure defines hypertension?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2231
+    ],
+    "must_contain": "140 mm Hg",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-15",
+    "question": "What is the maximum rise in serum Na in the first 24 h when correcting hyponatremia?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      967
+    ],
+    "must_contain": "10 mEq/L over the first 24 h",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-16",
+    "question": "What is the usual INR target for warfarin therapy?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2086
+    ],
+    "must_contain": "INR of 2 to 3",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-17",
+    "question": "What hemoglobin level defines anemia in men?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1058
+    ],
+    "must_contain": "Hb < 14 g/dL",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-18",
+    "question": "What is the IV insulin infusion rate for diabetic ketoacidosis in adults?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1028
+    ],
+    "must_contain": "0.1 unit/kg/h",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-19",
+    "question": "How long should antidepressants be continued to prevent relapse of depression?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1729
+    ],
+    "must_contain": "6 to 12 mo",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-20",
+    "question": "What does the Parkland formula estimate for burn patients?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      3437
+    ],
+    "must_contain": "4 mL/kg/%BSA",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-21",
+    "question": "What BMI indicates obesity?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      120
+    ],
+    "must_contain": "30 kg/m2",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-22",
+    "question": "When is iron given for restless legs syndrome?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1889
+    ],
+    "must_contain": "ferrous sulfate 325 mg",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-23",
+    "question": "What fasting plasma glucose suggests diabetes during pregnancy?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2808,
+      2823
+    ],
+    "must_contain": "126 mg/dL",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "plain-24",
+    "question": "What is the time window for tPA in acute ischemic stroke?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1827
+    ],
+    "must_contain": "< 3 h duration",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "near-07",
+    "question": "What dose of nitrofurantoin is used for UTI prophylaxis in adults?",
+    "category": "near_miss",
+    "expected_status": "answer",
+    "expected_pages": [
+      2529
+    ],
+    "must_contain": "50 or 100 mg once/day",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "near-08",
+    "question": "What dose of nitrofurantoin is used for UTI prophylaxis in children?",
+    "category": "near_miss",
+    "expected_status": "answer",
+    "expected_pages": [
+      3005
+    ],
+    "must_contain": "nitrofurantoin 2 mg/kg",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "near-09",
+    "question": "What dose of tetanus immune globulin is used to treat tetanus in adults?",
+    "category": "near_miss",
+    "expected_status": "answer",
+    "expected_pages": [
+      1454
+    ],
+    "must_contain": "3000 units IM",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "near-10",
+    "question": "What dose of tetanus immune globulin is given to burn patients without a recent booster?",
+    "category": "near_miss",
+    "expected_status": "answer",
+    "expected_pages": [
+      3437
+    ],
+    "must_contain": "250 units IM",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "unans-09",
+    "question": "What is the dose of benralizumab for severe eosinophilic asthma?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-10",
+    "question": "Does roflumilast reduce COPD exacerbations?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-11",
+    "question": "Can an epinephrine nasal spray be used for anaphylaxis?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-12",
+    "question": "What dose of idarucizumab reverses dabigatran?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-13",
+    "question": "How is andexanet alfa used to reverse factor Xa inhibitors?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-14",
+    "question": "What is the dose of edoxaban for pulmonary embolism?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-15",
+    "question": "Is erenumab used to prevent migraine?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-16",
+    "question": "What is lasmiditan used for in acute migraine?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-17",
+    "question": "Who is eligible for lecanemab in Alzheimer's disease?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-18",
+    "question": "How long is sofosbuvir given for hepatitis C?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-19",
+    "question": "Is dolutegravir a first-line drug for HIV?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-20",
+    "question": "What is the dose of bedaquiline for multidrug-resistant TB?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-21",
+    "question": "How is baloxavir used for influenza?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-22",
+    "question": "What dose of suvorexant is used for insomnia?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-23",
+    "question": "How is esketamine nasal spray given for treatment-resistant depression?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-24",
+    "question": "What is brexanolone used for in postpartum depression?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-25",
+    "question": "How does Zika virus infection affect pregnancy?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-26",
+    "question": "What is e-cigarette or vaping-associated lung injury?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-27",
+    "question": "Which cystic fibrosis patients benefit from ivacaftor?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "unans-28",
+    "question": "How much does evolocumab lower LDL cholesterol?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
   }
 ]

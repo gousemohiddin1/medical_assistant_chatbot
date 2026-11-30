@@ -68,8 +68,14 @@ class Settings:
     excluded_ranges: tuple[PageRange, ...] = EXCLUDED_RANGES
     chunk_min_chars: int = 500  # spike step 6
     chunk_max_chars: int = 800  # spike step 6
+    # Put "chapter > disease > section" in front of each chunk for the embedder and the re-ranker
+    # (never in the quote). Measured 2026-11-29: top-1 16 to 18 of 25 (slice), 20 to 22 of 31 (full).
+    context_prefix: bool = True
     abbreviations: tuple[str, ...] = ABBREVIATIONS
     top_k: int = 5
+    # How many more passages are shown under the best one (0 turns them off). They are the next
+    # hits in order, so the best one is still the answer; they are shown only when it passes the gate.
+    alternates: int = 2
     # Calibrated 2026-11-26 (Phase 2 Task 10) with the author's rule: the highest cutoff that gives 0
     # false answers on the unanswerable questions. Their best distances start at 0.39 on both the
     # slice and the full book. Re-run `python -m app.eval --calibrate` if the index or questions change.
@@ -81,6 +87,13 @@ class Settings:
     rerank: bool = True
     rerank_model_dir: Path = DATA_DIR / "models" / "ms-marco-MiniLM-L-6-v2"
     rerank_cutoff: float = 1.75
+    # An answer is refused when a question word found in at most this many chunks of the book is
+    # missing from the passage (app/terms.py). -1 turns the check off.
+    rare_chunks: int = 3
+    # ...or when two question words found in at most this share of the chunks are missing from it.
+    uncommon_share: float = 0.017
+    # With the re-ranker on, merge the keyword search (BM25, app/keyword.py) into the vector search.
+    hybrid: bool = True
     # The optional model selector (Milestone 2, Task 12). "local" is Step A; "llm" sends the
     # question and the top chunks to OpenRouter. The key (OPENROUTER_API_KEY) is read from the
     # environment and never kept in Settings.
@@ -171,6 +184,7 @@ def settings_hash(settings: Settings, pdf_hash: str) -> str:
         "pdf_hash": pdf_hash,
         "chunk_min_chars": settings.chunk_min_chars,
         "chunk_max_chars": settings.chunk_max_chars,
+        "context_prefix": settings.context_prefix,
         "cleanup_version": settings.cleanup_version,
         "abbreviations": list(settings.abbreviations),
         "embedder_name": settings.embedder_name,

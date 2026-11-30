@@ -189,3 +189,32 @@ def test_within_score_needs_a_score_and_a_hit() -> None:
 
     assert within_score([scored(None)], 2.0) is None
     assert within_score([], 2.0) is None
+
+
+def test_hit_from_row_reads_the_label_and_search_text_puts_it_before_the_text() -> None:
+    row_meta = {
+        "doc_name": "Book",
+        "pdf_index": 3,
+        "page_label": "4",
+        "continues_prev": False,
+        "continues_next": False,
+        "placeholders": "[]",
+        "context": "Chapter 2. A > Gout: ",
+    }
+    hit = hit_from_row("id1", "Gout is painful.", row_meta, 0.25)
+    assert hit.context == "Chapter 2. A > Gout: "
+    assert hit.text == "Gout is painful."
+    assert hit.search_text == "Chapter 2. A > Gout: Gout is painful."
+
+
+def test_a_row_stored_without_a_label_has_an_empty_one() -> None:
+    row_meta = {
+        "doc_name": "Book",
+        "pdf_index": 3,
+        "page_label": "4",
+        "continues_prev": False,
+        "continues_next": False,
+        "placeholders": "[]",
+    }
+    hit = hit_from_row("id1", "Plain text.", row_meta, 0.25)
+    assert hit.context == "" and hit.search_text == "Plain text."

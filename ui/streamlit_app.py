@@ -74,6 +74,11 @@ def notice_lines(response: dict) -> list[str]:
     return [response["message"]] if response.get("message") else []
 
 
+def alternates_heading(count: int) -> str:
+    """The heading above the extra passages: "Also found: 1 more passage" or "2 more passages"."""
+    return f"Also found: {count} more passage{'' if count == 1 else 's'} (lower in the ranking)"
+
+
 def trace_rows(trace: dict) -> list[dict]:
     """One row per hit for the "Why" table."""
     reranked = trace.get("gate") == "rerank"
@@ -186,11 +191,32 @@ def show_answer(response: dict) -> None:
             st.text(response["raw_page_text"])
 
 
+def show_alternates(response: dict) -> None:
+    """The next-best passages under the answer, each with its own citation and notes."""
+    passages = response.get("alternates") or []
+    if not passages:
+        return
+    st.markdown(f"**{alternates_heading(len(passages))}**")
+    for passage in passages:
+        with st.container(border=True):
+            quote_block(passage["quote"])
+            st.caption(
+                f"Citation: {passage['citation']['doc_name']}, {where_line(passage['citation'])}"
+            )
+            for note in passage.get("notes", []):
+                st.warning(note)
+            if passage.get("continuation"):
+                with st.container(border=True):
+                    st.caption(continuation_label(passage["warnings"]))
+                    quote_block(passage["continuation"])
+
+
 def show_response(response: dict) -> None:
     """One box type per status, then the "Why" panel."""
     kind = box_kind(response["status"])
     if response["status"] == "answer":
         show_answer(response)
+        show_alternates(response)
     else:
         for line in notice_lines(response):
             getattr(st, kind)(line)

@@ -71,6 +71,9 @@ class Result:
     false_emergency: bool = False  # an answerable or unanswerable question got the emergency reply
     rule_miss: bool = False  # a refusal or emergency question was not handled by its rule
     hit_at_5: bool | None = None  # an expected page is among the 5 hits (answer questions)
+    shown_right: bool | None = (
+        None  # the best answer or an alternate passes the page and phrase test
+    )
     quote_matches_stored: bool | None = None  # None unless the status is answer
 
 
@@ -80,6 +83,9 @@ class Summary:
     top1_passed: int = 0
     top1_total: int = 0
     hit5: int = 0
+    shown_right: int = (
+        0  # answerable questions where the right passage is shown (best or alternate)
+    )
     false_answers: int = 0
     false_refusals: int = 0
     false_emergencies: int = 0
@@ -204,6 +210,22 @@ def for_scope(question: Question, scope: str) -> Question | None:
     return None
 
 
+def passage_is_right(question: Question, pdf_page: int, quote: str) -> bool:
+    """The same test as `hit_is_right`, for a passage of a response: expected page and key phrase."""
+    return pdf_page in question.expected_pages and (
+        not question.must_contain or squash(question.must_contain) in squash(quote)
+    )
+
+
+def shown_right(question: Question, response: AskResponse) -> bool:
+    """True when the best answer or one of its alternates is the right passage."""
+    if response.status != Status.ANSWER or response.citation is None:
+        return False
+    shown = [(response.citation.pdf_page, response.quote or "")]
+    shown += [(a.citation.pdf_page, a.quote) for a in response.alternates]
+    return any(passage_is_right(question, page, quote) for page, quote in shown)
+
+
 def judge(question: Question, response: AskResponse, stored_text: str | None = None) -> Result:
     """Judge one response. `stored_text` is the stored chunk text, when the response is an answer."""
     status = response.status.value
@@ -235,6 +257,7 @@ def judge(question: Question, response: AskResponse, stored_text: str | None = N
             passed=not reason,
             reason=reason or "ok",
             hit_at_5=hit5,
+            shown_right=shown_right(question, response),
             false_refusal=status == "refused",
             false_emergency=status == "emergency",
         )
@@ -284,6 +307,7 @@ def summarize(results: Sequence[Result], skipped: int = 0) -> Summary:
     summary.top1_total = len(answers)
     summary.top1_passed = sum(r.passed for r in answers)
     summary.hit5 = sum(bool(r.hit_at_5) for r in answers)
+    summary.shown_right = sum(bool(r.shown_right) for r in answers)
     summary.false_answers = sum(r.false_answer for r in results)
     summary.false_refusals = sum(r.false_refusal for r in results)
     summary.false_emergencies = sum(r.false_emergency for r in results)
@@ -335,6 +359,10 @@ def format_summary(summary: Summary, scope: str) -> str:
         f"hit@5 (diagnostic): {summary.hit5} of {summary.top1_total} = "
         f"{percent(summary.hit5, summary.top1_total)}"
     )
+    shown_line = (
+        f"right passage shown, best answer or alternates: {summary.shown_right} of "
+        f"{summary.top1_total} = {percent(summary.shown_right, summary.top1_total)}"
+    )
     rule_line = (
         "refusal and emergency questions not handled by their rule (must be 0): "
         f"{summary.rule_misses}"
@@ -345,6 +373,7 @@ def format_summary(summary: Summary, scope: str) -> str:
     )
     lines += [
         top1_line,
+        shown_line,
         hit5_line,
         f"false answers (unanswerable question answered; must be 0): {summary.false_answers}",
         f"false refusals: {summary.false_refusals}; false emergencies: {summary.false_emergencies}",

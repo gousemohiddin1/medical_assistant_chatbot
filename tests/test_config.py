@@ -143,7 +143,9 @@ def test_settings_hash_changes_with_the_pdf(settings: Settings) -> None:
 def test_settings_hash_ignores_settings_that_do_not_change_what_is_stored(
     settings: Settings,
 ) -> None:
-    other = dataclasses.replace(settings, top_k=9, cutoff=0.1, debug=True, api_url="http://y")
+    other = dataclasses.replace(
+        settings, top_k=9, cutoff=0.1, debug=True, api_url="http://y", alternates=0
+    )
     assert settings_hash(other, PDF_HASH) == settings_hash(settings, PDF_HASH)
 
 
@@ -226,3 +228,15 @@ def test_load_settings_reads_the_tool_choice() -> None:
     assert load_settings({"CLINIC_TOOL_CHOICE": "auto"}).llm_tool_choice == "auto"
     with pytest.raises(ValueError, match="CLINIC_TOOL_CHOICE"):
         load_settings({"CLINIC_TOOL_CHOICE": "any"})
+
+
+def test_two_alternates_are_shown_by_default(settings: Settings) -> None:
+    assert settings.alternates == 2
+
+
+def test_the_context_prefix_is_on_by_default_and_changes_the_collection_name(
+    settings: Settings,
+) -> None:
+    assert settings.context_prefix is True
+    off = dataclasses.replace(settings, context_prefix=False)
+    assert settings_hash(off, PDF_HASH) != settings_hash(settings, PDF_HASH)

@@ -98,12 +98,17 @@ streamlit run ui/streamlit_app.py
 ## How an answer is chosen
 
 1. **Rules first.** Emergency and refusal rules (`app/policy.py`) run before any search.
-2. **Search.** The 5 closest passages by cosine distance (`app/search.py`, Chroma).
-3. **Re-rank.** A small local model scores each passage against the question. The best score
+2. **Search.** The 5 closest passages by cosine distance (`app/search.py`, Chroma). Each passage
+   is embedded together with a label, "chapter > disease > section" (`app/context.py`); the label
+   is never shown and never part of the quote.
+3. **Re-rank.** A small local model scores each passage (with its label) against the question. The best score
    picks the passage, and a score of at least 1.75 is needed to answer (`app/rerank.py`). If the
    model is missing the app uses the distance cutoff (0.38) instead.
 4. **Optional model selector.** With `CLINIC_SELECTOR=llm` a model picks one of the five by id
    or says none (`app/select.py`). It never writes the quote.
+5. **Alternates.** When an answer is given, the next two passages in the ranking are shown under
+   it as "Also found", each a stored quote with its own citation and notes (`alternates` in
+   `app/config.py`; 0 turns them off). They never change the answer or the "I don't know" gate.
 
 ## Privacy
 
@@ -258,6 +263,43 @@ This is a learning project and a prototype. Please read this before relying on a
   the re-ranker model (believed Apache-2.0).
 - **One mistake along the way:** a test once read the real `.env` and made live model calls. It
   cost cents and was fixed, and tests no longer read `.env`.
+
+### Context label on every chunk (2026-11-29), the change that helped
+
+Many answer chunks never name their disease. Each chunk now gets a "chapter > disease > section"
+label from the page footer and the headings, used for the search and the re-ranker only. Slice and
+full book, same questions: top-1 **18 of 25 (72%) and 21 of 31 (68%)**, up from 16 and 20; hit@5
+24 of 25 and 29 of 31, up from 22 and 25; 0 false answers; quotes unchanged. The slice meets the
+70% target and the full book does not. **Blind questions fell from 4 of 5 to 3 of 5** on both
+scopes, and the gain on the full book is one question, so treat it as a real but modest gain. The
+first build of the label step did worse than the trial (17 and 20) because missed headings carried
+the wrong disease forward; fixing the heading rules (bullet-led headings, Title Case, a new
+chapter clears the disease) is what produced these numbers.
+
+### Showing alternates (2026-11-29)
+
+The right passage is usually in the ranking but not first. With the best answer plus two
+alternates the right passage is shown for **20 of 25 (80%) on the slice and 24 of 31 (77%) on the
+full book**, with top-1 unchanged (16 and 20), 0 false answers and every quote equal to the
+stored chunk. The eval prints this as "right passage shown, best answer or alternates".
+
+### What was tried after the first results (2026-11-29), slice, none adopted
+
+All used the same questions and the adoption rule (0 false answers, top-1 not worse, a gain of
+several questions). Top-1 of 25 on the slice; today's pipeline is 16.
+
+| Change | Result |
+| --- | --- |
+| Re-rank a pool of 10, 15 or 30 instead of 5 | 16 of 25; one false answer from pool 10 up. Full book 21 of 31 (+1). |
+| `bge-reranker-base` (int8) instead of the current re-ranker | 12, 10 and 9 of 25 at pools 5, 10, 20; slower; no usable gate |
+| Smaller chunks (max 400, 300, 250 characters) | 11, 12 and 12 of 25 |
+| Parent-child (small children found, 800 or 1600-character parents re-ranked) | 12 to 15 of 25 |
+| LangChain `RecursiveCharacterTextSplitter` 1000/200, as in the course notebook | 15 of 25; 69 to 88% of its chunks start mid-sentence |
+| **Vector + BM25 keyword search merged by reciprocal rank fusion** (top 5 of the merge re-ranked; trial only) | slice 18 of 25 (same); full book **24 of 31 (from 21)**; 0 false answers; not built in yet |
+| `bge-small-en-v1.5` embedder instead of MiniLM (with the context label) | slice 17 of 25 and one false answer; full book 20 to 22 of 31 against 20 to 21. Within noise, not adopted |
+
+A by-eye look at the failures found chunks that straddle two sections (18% of chunks have a
+heading in the middle) and an answer chunk that does not name its disease. The label change that did help is described above. Untested ideas: a stronger embedder, keyword search.
 
 ## Next step: fix the retrieval misses (planned, not started)
 

@@ -26,6 +26,12 @@ class Hit:
     distance: float  # cosine distance: 0 is the same direction, 1 is unrelated, 2 is opposite
     placeholders: tuple[Placeholder, ...] = ()
     score: float | None = None  # the re-ranker's score; None when the hit was not re-ranked
+    context: str = ""  # "chapter > disease > section: " label; search and re-ranking only
+
+    @property
+    def search_text(self) -> str:
+        """What the re-ranker reads: the label and the text. The quote is `text` alone."""
+        return self.context + self.text
 
 
 def open_collection(
@@ -63,6 +69,7 @@ def hit_from_row(chunk_id: str, text: str, meta: dict, distance: float) -> Hit:
         continues_next=meta["continues_next"],
         distance=distance,
         placeholders=placeholders,
+        context=meta.get("context", ""),
     )
 
 

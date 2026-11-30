@@ -24,6 +24,7 @@ from app.config import (
     page_indexes,
     pdf_sha256,
 )
+from app.context import ContextState, labels_for_page
 from app.extract import (
     PLACEHOLDER,
     Page,
@@ -54,6 +55,7 @@ class Chunk:
     continues_prev: bool
     continues_next: bool
     placeholders: tuple[Placeholder, ...] = ()
+    context: str = ""  # "chapter > disease > section: " for the embedder; never part of the quote
 
 
 @dataclass
@@ -165,16 +167,28 @@ def assign_placeholders(
 
 
 def build_chunks(
-    page: Page, pdf_hash: str, settings: Settings, word_lists: WordLists | None = None
+    page: Page,
+    pdf_hash: str,
+    settings: Settings,
+    word_lists: WordLists | None = None,
+    state: ContextState | None = None,
 ) -> list[Chunk]:
-    """The chunks of one page: none for a failed page or a page with no text left."""
+    """The chunks of one page: none for a failed page or a page with no text left.
+
+    With `settings.context_prefix` and a `state` (shared by the pages in reading order) each chunk
+    also carries its "chapter > disease > section" label.
+    """
     if page.failed:
         return []
     text, lifted = lift_placeholders(clean_text(page.raw_text, page.label, word_lists))
     pieces = chunk_page(text, settings.chunk_max_chars, settings.abbreviations)
     owners = assign_placeholders(text, pieces, lifted)
+    if settings.context_prefix and state is not None:
+        labels = labels_for_page(page.pdf_index, page.raw_text, text, pieces, state)
+    else:
+        labels = [""] * len(pieces)
     chunks = []
-    for number, (body, inside) in enumerate(zip(pieces, owners, strict=True)):
+    for number, (body, inside, label) in enumerate(zip(pieces, owners, labels, strict=True)):
         prev_flag, next_flag = page_edge_flags(body, number == 0, number == len(pieces) - 1)
         chunks.append(
             Chunk(
@@ -186,6 +200,7 @@ def build_chunks(
                 continues_prev=prev_flag,
                 continues_next=next_flag,
                 placeholders=inside,
+                context=label,
             )
         )
     return chunks
@@ -220,6 +235,7 @@ def chunk_metadata(chunk: Chunk, settings: Settings) -> dict[str, str | int | bo
         "chunk_no": chunk.chunk_no,
         "continues_prev": chunk.continues_prev,
         "continues_next": chunk.continues_next,
+        "context": chunk.context,
         "placeholders": json.dumps(
             [{"kind": p.kind, "id": p.id, "title": p.title} for p in chunk.placeholders]
         ),
@@ -256,12 +272,13 @@ def index_pdf(
 
     report = IndexReport(collection=name)
     chunks: list[Chunk] = []
+    state = ContextState()
     for page in pages:
         if page.failed:
             report.pages_failed += 1
             continue
         report.pages_read += 1
-        page_chunks = build_chunks(page, pdf_hash, settings, word_lists)
+        page_chunks = build_chunks(page, pdf_hash, settings, word_lists, state)
         if not page_chunks:
             report.pages_empty += 1
         report.chunks_under_min += sum(
@@ -273,9 +290,11 @@ def index_pdf(
     size = settings.chroma_batch_size
     for start in range(0, len(chunks), size):
         batch = chunks[start : start + size]
+        # The embedder reads label + text; Chroma stores the text alone, so a quote is the chunk.
         collection.upsert(
             ids=[c.id for c in batch],
             documents=[c.text for c in batch],
+            embeddings=embedding_function([c.context + c.text for c in batch]),
             metadatas=[chunk_metadata(c, settings) for c in batch],
         )
     report.chunks_written = len(chunks)

@@ -2,7 +2,8 @@
 
 Order of checks: emergency and refusal rules first (no search, no quote), then "is the index
 there", then the search and the cutoff. Milestone 1 returns the best chunk exactly as stored; no
-text is generated. Every response carries a request id and a trace, and one JSON line is logged.
+text is generated. Up to `alternates` more stored chunks follow it, each with its own citation.
+Every response carries a request id and a trace, and one JSON line is logged.
 """
 
 import json
@@ -20,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from app.config import Settings
 from app.extract import clean_text, contains_dose, has_print_references
+from app.keyword import hybrid_search
 from app.policy import (
     CONTINUES_NEXT,
     CONTINUES_PREV,
@@ -40,6 +42,7 @@ from app.policy import (
 from app.rerank import Scorer, rerank
 from app.search import Hit, search, within_cutoff, within_score
 from app.select import NONE_ID, Selector, SelectorError
+from app.terms import chunk_counts, missing_rare_words
 
 SNIPPET_CHARS = 300
 
@@ -70,6 +73,18 @@ class PlaceholderInfo(BaseModel):
     title: str
 
 
+class Passage(BaseModel):
+    """One more stored chunk shown under the best answer, with its own citation and notes."""
+
+    framing: str
+    quote: str
+    citation: Citation
+    warnings: list[str] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
+    continuation: str | None = None
+    placeholders: list[PlaceholderInfo] = Field(default_factory=list)
+
+
 class TraceHit(BaseModel):
     id: str
     distance: float
@@ -97,6 +112,7 @@ class Trace(BaseModel):
     search_ms: float | None = None
     rerank_ms: float | None = None
     select_ms: float | None = None
+    missing_rare_words: int = 0  # rare question words the best passage lacked (refused)
     question_chars: int  # the length only: the question text is never in a trace
 
 
@@ -112,6 +128,7 @@ class AskResponse(BaseModel):
     notes: list[str] = Field(default_factory=list)  # ready-to-show text for each warning
     continuation: str | None = None
     placeholders: list[PlaceholderInfo] = Field(default_factory=list)
+    alternates: list[Passage] = Field(default_factory=list)  # answer only: the next-best passages
     reason_code: str | None = None
     trace: Trace
 
@@ -196,6 +213,36 @@ def answer_from(hit: Hit, raw_pages: dict[int, str] | None) -> dict:
     }
 
 
+def alternates_for(
+    best: Hit,
+    hits: list[Hit],
+    settings: Settings,
+    raw_pages: dict[int, str] | None,
+    reranked: bool,
+) -> list[Passage]:
+    """The next-best passages to show under the best answer, in the order of `hits`.
+
+    Each is a stored chunk with its own citation and notes, so the dose, table and page-edge
+    notes apply to it exactly as they do to the best one. A hit is skipped when it is the best
+    hit, or has the same text as one already shown (the book repeats a few passages across a
+    page break). Without the re-ranker a hit must also be within the cosine cutoff.
+    """
+    found: list[Passage] = []
+    seen = {best.text}
+    for hit in hits:
+        if len(found) >= settings.alternates:
+            break
+        if hit.id == best.id or hit.text in seen:
+            continue
+        if not reranked and hit.distance > settings.cutoff:
+            continue
+        seen.add(hit.text)
+        fields = answer_from(hit, raw_pages)
+        fields.pop("raw_page_text")
+        found.append(Passage(**fields))
+    return found
+
+
 def elapsed_ms(since: float) -> float:
     """Milliseconds since a `time.perf_counter()` reading, to one decimal."""
     return round((time.perf_counter() - since) * 1000, 1)
@@ -248,7 +295,10 @@ def ask(
         )
     else:
         stage = time.perf_counter()
-        hits = search(collection, question, settings.top_k)
+        if reranker is not None and settings.hybrid:
+            hits = hybrid_search(collection, question, settings.top_k)
+        else:
+            hits = search(collection, question, settings.top_k)
         trace.search_ms = elapsed_ms(stage)
         if reranker is not None and hits:
             stage = time.perf_counter()
@@ -271,6 +321,17 @@ def ask(
                 stage = time.perf_counter()
                 best = select_hit(selector, question, hits, trace, best)
                 trace.select_ms = elapsed_ms(stage)
+        if best is not None and settings.rare_chunks >= 0:
+            lacking = missing_rare_words(
+                question,
+                best.text,
+                chunk_counts(collection),
+                settings.rare_chunks,
+                int(settings.uncommon_share * collection.count()),
+            )
+            if lacking:
+                trace.missing_rare_words = len(lacking)  # the count only, never the words
+                best = None
         if best is None:
             response = AskResponse(
                 status=Status.NO_ANSWER, request_id=request_id, message=NO_ANSWER, trace=trace
@@ -280,6 +341,7 @@ def ask(
                 status=Status.ANSWER,
                 request_id=request_id,
                 trace=trace,
+                alternates=alternates_for(best, hits, settings, raw_pages, trace.gate == "rerank"),
                 **answer_from(best, raw_pages),
             )
     response.trace.total_ms = elapsed_ms(started)
@@ -354,6 +416,8 @@ def log_trace(response: AskResponse, settings: Settings, question: str | None = 
         for h in response.trace.hits
     ]
     record["gate"] = response.trace.gate
+    if response.trace.missing_rare_words:
+        record["missing_rare_words"] = response.trace.missing_rare_words
     record["selector"] = response.trace.selector
     if response.trace.selector != "local":
         record["llm_model"] = response.trace.llm_model

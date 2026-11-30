@@ -7,8 +7,8 @@ Design: docs/designs/clinic_reference_assistant.md (source of truth); decisions:
 
 ## Stack
 - Python 3.13, FastAPI backend, Streamlit UI, Chroma vector store
-- Default is retrieval plus a local re-ranker (fully local); Milestone 2, an opt-in model that
-  picks a chunk id via OpenRouter, was measured against it (no clear gain)
+- Default: vector + BM25 search, rare-word check, local re-ranker (fully local); an answer shows the best passage and
+  2 alternates. Milestone 2 (opt-in OpenRouter chunk picker) was measured: no clear gain
 - Approved libs: fastapi, uvicorn, streamlit, httpx, pypdf, chromadb, pytest, ruff,
   onnxruntime, tokenizers, huggingface_hub (re-ranker; numpy comes with it), python-dotenv
 

@@ -53,3 +53,13 @@ def no_env_file(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests never read the real .env (it may hold a live API key). A test of the .env loading
     itself puts the real loader back and points REPO_ROOT at a temporary folder."""
     monkeypatch.setattr("app.config.load_dotenv", lambda *args, **kwargs: False)
+
+
+@pytest.fixture(autouse=True)
+def fresh_word_counts() -> None:
+    """The rare-word counts are remembered per collection; each test starts without them."""
+    from app.keyword import clear_indexes
+    from app.terms import clear_counts
+
+    clear_counts()
+    clear_indexes()
