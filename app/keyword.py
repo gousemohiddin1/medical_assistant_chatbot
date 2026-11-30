@@ -157,23 +157,31 @@ def fuse(*ranked_lists: list[str]) -> list[str]:
     return sorted(fused, key=lambda key: -fused[key])
 
 
-def hybrid_search(collection: chromadb.Collection, question: str, top_k: int) -> list[Hit]:
+def hybrid_search(
+    collection: chromadb.Collection, question: str, top_k: int, also: str | None = None
+) -> list[Hit]:
     """The `top_k` best chunks of the vector list and the keyword list merged.
+
+    `also` is a second wording of the question (the abbreviations spelled out). Each wording
+    gets its own vector list and keyword list, and all are merged, so a wrong expansion can only
+    add candidates, never push out what the question as typed found.
 
     A chunk the vector search did not return has no real distance, so it carries
     UNKNOWN_DISTANCE; the re-ranker's score decides about it, never the distance.
     """
-    vector_hits = search(collection, question, LIST_DEPTH)
-    if not vector_hits:
-        return []
     index = keyword_index(collection)
-    keyword_numbers = index.top(question, LIST_DEPTH)
-    by_id = {hit.id: hit for hit in vector_hits}
-    for number in keyword_numbers:
-        chunk_id = index.ids[number]
-        if chunk_id not in by_id:
-            by_id[chunk_id] = hit_from_row(
-                chunk_id, index.documents[number], index.metadatas[number], UNKNOWN_DISTANCE
-            )
-    merged = fuse([h.id for h in vector_hits], [index.ids[n] for n in keyword_numbers])
-    return [by_id[chunk_id] for chunk_id in merged[:top_k]]
+    by_id: dict[str, Hit] = {}
+    lists: list[list[str]] = []
+    for wording in dict.fromkeys([question, also] if also else [question]):
+        vector_hits = search(collection, wording, LIST_DEPTH)
+        by_id.update({hit.id: by_id.get(hit.id, hit) for hit in vector_hits})
+        lists.append([hit.id for hit in vector_hits])
+        numbers = index.top(wording, LIST_DEPTH) if vector_hits else []
+        for number in numbers:
+            chunk_id = index.ids[number]
+            if chunk_id not in by_id:
+                by_id[chunk_id] = hit_from_row(
+                    chunk_id, index.documents[number], index.metadatas[number], UNKNOWN_DISTANCE
+                )
+        lists.append([index.ids[number] for number in numbers])
+    return [by_id[chunk_id] for chunk_id in fuse(*lists)[:top_k]]

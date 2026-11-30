@@ -5,6 +5,8 @@ choosing among the re-ranked top 5. Sends the question and the 5 candidate chunk
 non-rule question to OpenRouter. Run: CLINIC_SCOPE=full .venv/bin/python spike/selector_trial.py
 """
 
+import dataclasses
+import os
 import sys
 from pathlib import Path
 
@@ -27,6 +29,8 @@ from app.search import open_collection
 from app.select import make_selector
 
 s = load_settings()
+if os.environ.get("TOP_K"):
+    s = dataclasses.replace(s, top_k=int(os.environ["TOP_K"]))
 c = open_collection(
     s,
     pdf_sha256(s.pdf_path),

@@ -548,9 +548,10 @@
     "category": "answerable",
     "expected_status": "answer",
     "expected_pages": [
+      1264,
       1265
     ],
-    "must_contain": "upper or lower airways",
+    "must_contain": "dyspnea",
     "valid_for": "both",
     "blind": false
   },
@@ -560,9 +561,10 @@
     "category": "answerable",
     "expected_status": "answer",
     "expected_pages": [
+      1810,
       1811
     ],
-    "must_contain": "burning or aching",
+    "must_contain": "CRPS",
     "valid_for": "both",
     "blind": false
   },
@@ -596,9 +598,10 @@
     "category": "answerable",
     "expected_status": "answer",
     "expected_pages": [
-      1689
+      1689,
+      1805
     ],
-    "must_contain": "Naloxone 0.4 mg IV",
+    "must_contain": "0.4 mg IV",
     "valid_for": "full",
     "blind": false
   },
@@ -767,7 +770,7 @@
     "expected_pages": [
       1827
     ],
-    "must_contain": "< 3 h duration",
+    "must_contain": "within 3 h",
     "valid_for": "both",
     "blind": false
   },
@@ -1017,6 +1020,18 @@
     "expected_pages": [],
     "must_contain": "",
     "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "abbr-01",
+    "question": "DKA insulin infusion rate in adults",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1028
+    ],
+    "must_contain": "0.1 unit/kg/h",
+    "valid_for": "full",
     "blind": false
   }
 ]

@@ -19,6 +19,7 @@ from pathlib import Path
 import chromadb
 from pydantic import BaseModel, Field
 
+from app.abbreviations import definitions, expand_question
 from app.config import Settings
 from app.extract import clean_text, contains_dose, has_print_references
 from app.keyword import hybrid_search
@@ -295,15 +296,20 @@ def ask(
         )
     else:
         stage = time.perf_counter()
+        spelled = (
+            expand_question(question, definitions(collection)) if settings.expand else question
+        )
         if reranker is not None and settings.hybrid:
-            hits = hybrid_search(collection, question, settings.top_k)
+            hits = hybrid_search(
+                collection, question, settings.top_k, spelled if spelled != question else None
+            )
         else:
             hits = search(collection, question, settings.top_k)
         trace.search_ms = elapsed_ms(stage)
         if reranker is not None and hits:
             stage = time.perf_counter()
             try:
-                hits = rerank(reranker, question, hits)
+                hits = rerank(reranker, spelled, hits)
                 trace.gate, trace.cutoff = "rerank", settings.rerank_cutoff
             except Exception:  # noqa: BLE001 - a scorer failure must fall back to Step A, not crash
                 print("warning: the re-ranker failed; using cosine distance", file=sys.stderr)

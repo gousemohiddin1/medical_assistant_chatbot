@@ -94,6 +94,8 @@ class Settings:
     uncommon_share: float = 0.017
     # With the re-ranker on, merge the keyword search (BM25, app/keyword.py) into the vector search.
     hybrid: bool = True
+    # Add the full term of an abbreviation in the question (app/abbreviations.py) when searching.
+    expand: bool = True
     # The optional model selector (Milestone 2, Task 12). "local" is Step A; "llm" sends the
     # question and the top chunks to OpenRouter. The key (OPENROUTER_API_KEY) is read from the
     # environment and never kept in Settings.

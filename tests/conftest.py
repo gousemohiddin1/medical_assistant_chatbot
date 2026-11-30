@@ -63,3 +63,10 @@ def fresh_word_counts() -> None:
 
     clear_counts()
     clear_indexes()
+
+
+@pytest.fixture(autouse=True)
+def fresh_abbreviations() -> None:
+    from app.abbreviations import clear_definitions
+
+    clear_definitions()

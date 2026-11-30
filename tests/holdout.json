@@ -1,0 +1,245 @@
+[
+  {
+    "id": "hold-01",
+    "set": "holdout",
+    "question": "In alcohol withdrawal, what is a common initial diazepam regimen?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1695,
+      1696
+    ],
+    "must_contain": "5 to 10 mg IV or po hourly",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "hold-02",
+    "set": "holdout",
+    "question": "What hydrocortisone dose is given empirically before emergency surgery in suspected adrenal insufficiency?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      933
+    ],
+    "must_contain": "100 mg IV or IM",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "hold-03",
+    "set": "holdout",
+    "question": "What is the usual starting dose of propylthiouracil for hyperthyroidism?",
+    "category": "near_miss",
+    "expected_status": "answer",
+    "expected_pages": [
+      919
+    ],
+    "must_contain": "100 to 150 mg po q 8 h",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "hold-04",
+    "set": "holdout",
+    "question": "What dose of propylthiouracil is given for hyperthyroidism in pregnancy?",
+    "category": "near_miss",
+    "expected_status": "answer",
+    "expected_pages": [
+      2819
+    ],
+    "must_contain": "50 to 100 mg q 8 h",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "hold-05",
+    "set": "holdout",
+    "question": "What oxytocin dose is given after delivery of the placenta?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2802,
+      2858
+    ],
+    "must_contain": "oxytocin 10 units IM",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "hold-06",
+    "set": "holdout",
+    "question": "How much oral rehydration solution is given for mild dehydration in children?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2897,
+      2971
+    ],
+    "must_contain": "50 mL/kg is given over 4 h",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "hold-07",
+    "set": "holdout",
+    "question": "What trough digoxin level is acceptable in heart failure?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2291
+    ],
+    "must_contain": "digoxin level of 1 ng/mL",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "hold-08",
+    "set": "holdout",
+    "question": "How is insulin given by IV infusion on the day of surgery?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1026
+    ],
+    "must_contain": "6 to 10 units of regular insulin",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "hold-09",
+    "set": "holdout",
+    "question": "How often is mammography recommended for women aged 50 and older?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2725
+    ],
+    "must_contain": "done annually",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "hold-10",
+    "set": "holdout",
+    "question": "What distinguishes heatstroke from heat exhaustion?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      3459
+    ],
+    "must_contain": "CNS dysfunction",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "hold-11",
+    "set": "holdout",
+    "question": "Is tezepelumab used for severe asthma?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "hold-12",
+    "set": "holdout",
+    "question": "What is ensifentrine used for in COPD?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "hold-13",
+    "set": "holdout",
+    "question": "How does peanut oral immunotherapy (Palforzia) work for peanut allergy?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "hold-14",
+    "set": "holdout",
+    "question": "What is the dose of ticagrelor in acute coronary syndrome?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "hold-15",
+    "set": "holdout",
+    "question": "Is tofacitinib used for rheumatoid arthritis?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "hold-16",
+    "set": "holdout",
+    "question": "What is secukinumab used for in psoriasis?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "hold-17",
+    "set": "holdout",
+    "question": "Should infants receive nirsevimab to prevent RSV?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "hold-18",
+    "set": "holdout",
+    "question": "How is valbenazine used for tardive dyskinesia?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "hold-19",
+    "set": "holdout",
+    "question": "What dose of rimegepant is used for acute migraine?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "hold-20",
+    "set": "holdout",
+    "question": "Does finerenone slow kidney disease in type 2 diabetes?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  }
+]
