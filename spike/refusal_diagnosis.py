@@ -4,6 +4,7 @@ For each answerable question that gets "I don't know", say which part refused: t
 (best score below the cutoff), the rare-word check, or the model saying "none".
 Run: .venv/bin/python spike/refusal_diagnosis.py
 """
+
 import os
 import sys
 from pathlib import Path
@@ -22,7 +23,12 @@ from app.search import open_collection
 from app.select import make_selector
 
 s = load_settings()
-c = open_collection(s, pdf_sha256(s.pdf_path), chromadb.PersistentClient(path=str(s.chroma_dir), settings=CS(anonymized_telemetry=False)), DefaultEmbeddingFunction())
+c = open_collection(
+    s,
+    pdf_sha256(s.pdf_path),
+    chromadb.PersistentClient(path=str(s.chroma_dir), settings=CS(anonymized_telemetry=False)),
+    DefaultEmbeddingFunction(),
+)
 r, sel = load_reranker(s), make_selector(s)
 for q in (for_scope(x, s.scope) for x in load_questions(QUESTIONS_PATH)):
     if q is None or q.category not in ANSWER_CATEGORIES:
@@ -43,4 +49,6 @@ for q in (for_scope(x, s.scope) for x in load_questions(QUESTIONS_PATH)):
         else:
             cause = f"other (selector {t.selector})"
         right = any(p in q.expected_pages for p in pages)
-        print(f"{q.id:<12}{name:<9}{cause:<34} expected {q.expected_pages} candidates {pages} scores {scores} right page in candidates: {right}")
+        print(
+            f"{q.id:<12}{name:<9}{cause:<34} expected {q.expected_pages} candidates {pages} scores {scores} right page in candidates: {right}"
+        )
