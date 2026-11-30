@@ -408,3 +408,11 @@ def test_why_summary_shows_the_time_and_its_stages() -> None:
     only_total = {**TRACE, "total_ms": 1.2}
     assert "Time: 1 ms" in ui.why_summary(other("refused", trace=only_total))
     assert not any(line.startswith("Time:") for line in ui.why_summary(other("answer")))
+
+
+def test_the_online_model_notice_shows_only_when_the_model_is_on() -> None:
+    notice = ui.online_model_notice({"selector": "llm"})
+    assert notice is not None and "OpenRouter" in notice and "patient" in notice
+    assert ui.online_model_notice({"selector": "local"}) is None
+    assert ui.online_model_notice({}) is None
+    assert ui.online_model_notice(None) is None

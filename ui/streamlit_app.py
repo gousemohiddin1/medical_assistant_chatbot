@@ -79,6 +79,20 @@ def alternates_heading(count: int) -> str:
     return f"Also found: {count} more passage{'' if count == 1 else 's'} (lower in the ranking)"
 
 
+ONLINE_MODEL_NOTICE = (
+    "Online model on: each question and its 5 candidate passages from the book are sent to "
+    "OpenRouter so a model can pick the best one. Never type patient details. The quote shown "
+    "is still the book's own text."
+)
+
+
+def online_model_notice(health: dict | None) -> str | None:
+    """The warning to show while the optional online model is switched on, else None."""
+    if health and health.get("selector") == "llm":
+        return ONLINE_MODEL_NOTICE
+    return None
+
+
 def trace_rows(trace: dict) -> list[dict]:
     """One row per hit for the "Why" table."""
     reranked = trace.get("gate") == "rerank"
@@ -241,6 +255,9 @@ def main() -> None:
         st.warning(
             "The index is not ready. Build it with python -m app.index, then restart the API."
         )
+    notice = online_model_notice(health)
+    if notice:
+        st.warning(notice)
     with st.form("ask"):
         question = st.text_input("Question", max_chars=QUESTION_MAX_CHARS)
         submitted = st.form_submit_button("Ask")

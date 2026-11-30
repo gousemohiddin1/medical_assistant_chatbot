@@ -61,7 +61,7 @@ over the file. Never commit a real key.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `CLINIC_SCOPE` | `slice` | `slice` (five page ranges, 188 pages) or `full` (the whole book) |
-| `CLINIC_SELECTOR` | `local` | `llm` makes a model (via OpenRouter) pick the chunk; needs `OPENROUTER_API_KEY` |
+| `CLINIC_SELECTOR` | `local` | `llm` makes a model (via OpenRouter) pick the best of the 5 passages and sends the question and those passages out (the UI shows a notice); needs `OPENROUTER_API_KEY`. Measured on the full book: top-1 38 to 43 of 51 |
 | `CLINIC_MODEL` | `anthropic/claude-haiku-5.5` | The OpenRouter model id for the selector |
 | `CLINIC_TOOL_CHOICE` | `force` | `auto` for models that reject a forced tool call (Sonnet 5.5) |
 | `CLINIC_RERANK` | on | `0` turns the local re-ranker off (distance only) |
