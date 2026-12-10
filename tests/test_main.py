@@ -158,6 +158,8 @@ def test_health_with_an_index(cfg, fake_embedder, indexed) -> None:
         "scope": "slice",
         "reranker": False,
         "selector": "local",
+        "query_rewrite": False,
+        "reader": "local",
     }
 
 
@@ -171,6 +173,8 @@ def test_health_without_an_index(cfg, fake_embedder) -> None:
         "scope": "slice",
         "reranker": False,
         "selector": "local",
+        "query_rewrite": False,
+        "reader": "local",
     }
 
 
@@ -269,3 +273,59 @@ def test_without_a_selector_loader_nothing_is_sent_anywhere(cfg, fake_embedder, 
     with TestClient(create_app(cfg, fake_embedder)) as client:
         assert client.get("/health").json()["selector"] == "local"
         assert client.post("/ask", json={"question": PLAIN}).json()["trace"]["selector"] == "local"
+
+
+# --- the online reader ------------------------------------------------------------------
+
+
+class StubReader:
+    def __init__(self) -> None:
+        self.questions: list[str] = []
+
+    def plan(self, question: str) -> list[str]:
+        self.questions.append(question)
+        return [question]
+
+    def read(self, question: str, passages):
+        from app.reader import Reading
+
+        return Reading("Measles starts with fever.", (passages[0].id,), "", "stub-model", 5, 3)
+
+
+def word_overlap(question: str, texts) -> list[float]:
+    words = set(question.lower().split())
+    return [float(len(words & set(text.lower().split()))) for text in texts]
+
+
+def test_the_reader_loader_runs_once_and_its_answer_is_returned(
+    cfg, fake_embedder, indexed
+) -> None:
+    stub, loads = StubReader(), []
+
+    def loader(settings):
+        loads.append(settings)
+        return stub
+
+    app = create_app(
+        cfg, fake_embedder, reranker_loader=lambda s: word_overlap, reader_loader=loader
+    )
+    with TestClient(app) as client:
+        first = client.post("/ask", json={"question": QUESTION}).json()
+        client.post("/ask", json={"question": QUESTION})
+        health = client.get("/health").json()
+    assert len(loads) == 1
+    assert (
+        first["answer"] == "Measles starts with fever." and first["trace"]["reader"] == "openrouter"
+    )
+    assert health["reader"] == "openrouter"
+    assert stub.questions == [QUESTION, QUESTION]
+
+
+def test_without_a_reader_loader_nothing_is_sent_out(cfg, fake_embedder, indexed) -> None:
+    with TestClient(
+        create_app(cfg, fake_embedder, reranker_loader=lambda s: word_overlap)
+    ) as client:
+        body = client.post("/ask", json={"question": QUESTION}).json()
+        health = client.get("/health").json()
+    assert body["answer"] is None and body["trace"]["reader"] == "local"
+    assert health["reader"] == "local"

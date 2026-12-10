@@ -5,8 +5,9 @@ medical reference PDF (the Merck Manual, 19th edition, kept in `data/`) and answ
 with a verbatim quote and its page. Local use only. Not for real patient use and not medical
 advice. The PDF and the search index are git-ignored and never committed.
 
-**Status:** a finished learning prototype, not a production system. Accuracy is 64-65% top-1 on a small
-test set; see [Limitations and what did not work](#limitations-and-what-did-not-work).
+**Status:** a learning prototype, not a production system. On the current 52-question full-book
+evaluation, top-1 was 40/52 with local selection and 47/52 with the OpenRouter selector; see
+[Limitations and what did not work](#limitations-and-what-did-not-work).
 
 Design: `docs/designs/clinic_reference_assistant.md`. Spike results:
 `docs/designs/spike_decisions.md`. Project rules: `CLAUDE.md`. Current state and how to resume:
@@ -62,6 +63,8 @@ over the file. Never commit a real key.
 | --- | --- | --- |
 | `CLINIC_SCOPE` | `slice` | `slice` (five page ranges, 188 pages) or `full` (the whole book) |
 | `CLINIC_SELECTOR` | `local` | `llm` makes a model (via OpenRouter) pick the best of the 5 passages and sends the question and those passages out (the UI shows a notice); needs `OPENROUTER_API_KEY`. Measured on the full book: top-1 38 to 43 of 51 |
+| `CLINIC_QUERY_REWRITE` | `0` | `1` asks the configured OpenRouter model for one alternate wording of the question before hybrid search; only the question is sent for this extra request, and patient-detail questions are withheld. Experimental; needs `OPENROUTER_API_KEY`. |
+| `CLINIC_READER` | `local` | `openrouter` turns on the online reader (branch `s1g-reader`): the question is sent to OpenRouter (default model `google/gemini-3.1-flash-lite`, change with `CLINIC_READER_MODEL`) to plan the search, then again with up to 12 passages from the book so a model can write the answer; the passages it used are shown under it, exactly as stored. Any failure, a question that looks like it holds a person's details, or an answer with a number its passages lack falls back to the stored quote. Needs `OPENROUTER_API_KEY` and account credit; the request asks for providers that do not keep or train on prompts. The UI shows a notice. Measured on 132 unseen questions: see STATUS.md |
 | `CLINIC_MODEL` | `anthropic/claude-haiku-5.5` | The OpenRouter model id for the selector |
 | `CLINIC_TOOL_CHOICE` | `force` | `auto` for models that reject a forced tool call (Sonnet 5.5) |
 | `CLINIC_RERANK` | on | `0` turns the local re-ranker off (distance only) |
@@ -98,9 +101,11 @@ streamlit run ui/streamlit_app.py
 ## How an answer is chosen
 
 1. **Rules first.** Emergency and refusal rules (`app/policy.py`) run before any search.
-2. **Search.** The 5 closest passages by cosine distance (`app/search.py`, Chroma). Each passage
-   is embedded together with a label, "chapter > disease > section" (`app/context.py`); the label
-   is never shown and never part of the quote.
+2. **Search.** With the local reranker available, vector and BM25 results are fused from the
+  original and any alternate question wordings (`app/keyword.py`); otherwise the app uses the
+  closest passages by cosine distance (`app/search.py`, Chroma). Each passage is embedded
+  together with a label, "chapter > disease > section" (`app/context.py`); the label is never
+  shown and never part of the quote.
 3. **Re-rank.** A small local model scores each passage (with its label) against the question. The best score
    picks the passage, and a score of at least 1.75 is needed to answer (`app/rerank.py`). If the
    model is missing the app uses the distance cutoff (0.38) instead.
@@ -109,6 +114,17 @@ streamlit run ui/streamlit_app.py
 5. **Alternates.** When an answer is given, the next two passages in the ranking are shown under
    it as "Also found", each a stored quote with its own citation and notes (`alternates` in
    `app/config.py`; 0 turns them off). They never change the answer or the "I don't know" gate.
+
+With `CLINIC_QUERY_REWRITE=1`, an additional question-only request generates one alternate
+wording. Hybrid vector and BM25 search run for the original, abbreviation-expanded, and rewritten
+wordings, then fuse their candidates. A rewrite error falls back to the existing search; personal
+detail questions are not sent for rewriting. The setting is off by default and adds latency and
+provider calls, so compare it on the evaluation set before enabling it for routine use.
+
+On 2026-11-30, this experiment produced 46/52 top-1 with the OpenRouter selector, versus 47/52
+without rewriting. Strict passage recall@5 increased from 50/52 to 51/52, with zero false answers
+in both runs. Because top-1 regressed and the improvement was only one passage, rewriting remains
+opt-in and is not the adopted retrieval fix.
 
 ## Privacy
 
@@ -121,16 +137,23 @@ streamlit run ui/streamlit_app.py
   person's details (my, his, her, an age, a name, an email, a long number) is not sent: the local
   answer is used and the "Why" panel says so. Retention policies of OpenRouter and Anthropic were
   not checked.
+- With `CLINIC_QUERY_REWRITE=1`, eligible questions are also sent alone to OpenRouter for an
+  alternate search wording. Patient-detail questions are withheld by the same heuristic; this is
+  not a guarantee that all identifying information will be detected.
+- With `CLINIC_QUERY_REWRITE=1`, the question is also sent alone to OpenRouter for an alternate
+  search wording. Patient-detail questions are withheld by the same heuristic; this is not a
+  guarantee that all identifying information will be detected.
 
 ## Observability
 
 Every request writes one JSON line (see Privacy) and returns the same detail in its `trace`.
 The "Why this result" panel shows it: the rule, the gate, the top passages with scores, the
-cutoff, the model's pick or fallback, and the time taken (total, search, re-rank, model).
+cutoff, the model's pick or fallback, query-rewrite status, and the time taken (total, search,
+rewrite, re-rank, model).
 `search` includes embedding the question. `python -m app.logs` summarizes a log file: how many
 questions ended in each status, which rules fired, which gate and selector were used, the median,
 95th-percentile and longest time per stage, and model tokens. `GET /health` shows whether the
-index, the re-ranker and the selector are ready. There are no dashboards or alerts, and the log
+index, the re-ranker, the selector and query rewriting are ready. There are no dashboards or alerts, and the log
 files are not rotated.
 
 ## How it was built: the Elephant-Goldfish Model

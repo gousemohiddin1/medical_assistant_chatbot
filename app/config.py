@@ -18,6 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO_ROOT / "data"
 SCOPES = ("slice", "full")
 SELECTORS = ("local", "llm")
+READERS = ("local", "openrouter")
 TOOL_CHOICES = ("force", "auto")
 DOC_NAME = "Merck Manual 19th ed."  # the name shown in every framing line and citation
 HASH_LENGTH = 8
@@ -96,6 +97,8 @@ class Settings:
     hybrid: bool = True
     # Add the full term of an abbreviation in the question (app/abbreviations.py) when searching.
     expand: bool = True
+    # Ask the configured OpenRouter model for one alternate wording before hybrid search.
+    query_rewrite: bool = False
     # The optional model selector (Milestone 2, Task 12). "local" is Step A; "llm" sends the
     # question and the top chunks to OpenRouter. The key (OPENROUTER_API_KEY) is read from the
     # environment and never kept in Settings.
@@ -105,6 +108,16 @@ class Settings:
     llm_max_tokens: int = 200
     llm_tool_choice: str = "force"  # "auto" for models that reject a forced tool call (Sonnet 5.5)
     llm_base_url: str = "https://openrouter.ai/api/v1"
+    # The optional online reader (S1G, app/reader.py). "local" is the stored quote; "openrouter" sends
+    # the question (planner) and then the question with up to `reader_pool` passages (reader) to
+    # OpenRouter (`llm_base_url`). The key (OPENROUTER_API_KEY) is read from the environment and
+    # never kept in Settings.
+    reader: str = "local"
+    reader_model: str = "google/gemini-3.1-flash-lite"
+    reader_timeout_s: float = 30.0
+    reader_max_tokens: int = 900
+    reader_pool: int = 12  # passages the reader sees (measured at 12)
+    reader_per_query: int = 6  # re-ranked passages kept per search query before merging
     cleanup_version: str = "1"  # raise it when the cleanup rules change
     embedder_name: str = "all-MiniLM-L6-v2"  # spike step 6
     chroma_batch_size: int = 500  # spike step 7: Chroma's limit is 5,461
@@ -115,8 +128,9 @@ class Settings:
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     """Settings from the environment: CLINIC_SCOPE, CLINIC_DEBUG, CLINIC_RERANK (0 turns the
-    re-ranker off), CLINIC_SELECTOR (local or llm), CLINIC_MODEL, CLINIC_TOOL_CHOICE (force or auto) and
-    CLINIC_API_URL.
+    re-ranker off), CLINIC_SELECTOR (local or llm), CLINIC_QUERY_REWRITE (1 enables the optional
+    OpenRouter query rewrite), CLINIC_MODEL, CLINIC_TOOL_CHOICE (force or auto), CLINIC_READER
+    (local or openrouter), CLINIC_READER_MODEL and CLINIC_API_URL.
 
     When `env` is not given the real environment is used, after loading `.env` from the
     repository root (values already set in the shell win). A given `env` never reads `.env`.
@@ -130,6 +144,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     selector = env.get("CLINIC_SELECTOR") or "local"
     if selector not in SELECTORS:
         raise ValueError(f"CLINIC_SELECTOR must be 'local' or 'llm', not {selector!r}")
+    reader = env.get("CLINIC_READER") or "local"
+    if reader not in READERS:
+        raise ValueError(f"CLINIC_READER must be 'local' or 'openrouter', not {reader!r}")
     tool_choice = env.get("CLINIC_TOOL_CHOICE") or "force"
     if tool_choice not in TOOL_CHOICES:
         raise ValueError(f"CLINIC_TOOL_CHOICE must be 'force' or 'auto', not {tool_choice!r}")
@@ -138,8 +155,11 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         debug=env.get("CLINIC_DEBUG") == "1",
         rerank=env.get("CLINIC_RERANK") != "0",
         selector=selector,
+        query_rewrite=env.get("CLINIC_QUERY_REWRITE") == "1",
         llm_model=env.get("CLINIC_MODEL") or Settings.llm_model,
         llm_tool_choice=tool_choice,
+        reader=reader,
+        reader_model=env.get("CLINIC_READER_MODEL") or Settings.reader_model,
         api_url=env.get("CLINIC_API_URL") or Settings.api_url,
     )
 

@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
@@ -21,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from app.abbreviations import definitions, expand_question
 from app.config import Settings
-from app.extract import clean_text, contains_dose, has_print_references
+from app.extract import clean_text, contains_dose, ends_in_open_number, has_print_references
 from app.keyword import hybrid_search
 from app.policy import (
     CONTINUES_NEXT,
@@ -40,10 +41,13 @@ from app.policy import (
     message_for,
     where_text,
 )
+from app.pool import build_pool
+from app.reader import AnswerReader, ReaderError, numbers_unsupported
+from app.reader import Passage as ReaderPassage
 from app.rerank import Scorer, rerank
 from app.search import Hit, search, within_cutoff, within_score
 from app.select import NONE_ID, Selector, SelectorError
-from app.terms import chunk_counts, missing_rare_words
+from app.terms import chunk_counts, missing_rare_words, with_brands_of_found_generics
 
 SNIPPET_CHARS = 300
 
@@ -106,14 +110,27 @@ class Trace(BaseModel):
     chosen_id: str | None = None  # the id the model returned ("none" included), when it chose
     llm_model: str | None = None
     selector_error: str | None = None  # a short reason code when the model call failed
+    query_rewrite: str = "disabled"  # disabled, used, unchanged, withheld or failed
+    query_rewrite_error: str | None = None
     tokens_sent: int | None = None
     tokens_received: int | None = None
     # Milliseconds. search_ms includes embedding the question; a stage that did not run is None.
     total_ms: float | None = None
     search_ms: float | None = None
+    rewrite_ms: float | None = None
     rerank_ms: float | None = None
     select_ms: float | None = None
     missing_rare_words: int = 0  # rare question words the best passage lacked (refused)
+    # The online reader: "local" (not used), "openrouter" (it answered), "no_answer" (it found nothing in
+    # the passages), "failed" (fell back), "unverified" (a number was not in its sources, fell back)
+    # or "withheld" (the question looked like it held a person's details, so it was not sent).
+    reader: str = "local"
+    reader_error: str | None = None  # a short reason code, never text
+    reader_queries: int = 0  # how many search queries the planner gave (the question included)
+    reader_pool: int = 0  # passages the reader saw
+    reader_cited: int = 0  # passages the answer used
+    plan_ms: float | None = None
+    read_ms: float | None = None
     question_chars: int  # the length only: the question text is never in a trace
 
 
@@ -131,7 +148,16 @@ class AskResponse(BaseModel):
     placeholders: list[PlaceholderInfo] = Field(default_factory=list)
     alternates: list[Passage] = Field(default_factory=list)  # answer only: the next-best passages
     reason_code: str | None = None
+    answer: str | None = (
+        None  # the reader's written answer; the quote and alternates are its sources
+    )
+    answer_gaps: str | None = None  # parts of the question the sources do not cover
     trace: Trace
+
+
+def may_hold_dose(hit: Hit) -> bool:
+    """True when the chunk holds a dose, or ends on a dose that the page break cut before its unit."""
+    return contains_dose(hit.text) or (hit.continues_next and ends_in_open_number(hit.text))
 
 
 def warnings_for(hit: Hit) -> list[str]:
@@ -139,7 +165,7 @@ def warnings_for(hit: Hit) -> list[str]:
     found = []
     if hit.placeholders:
         found.append(WARNING_PLACEHOLDER)
-    if contains_dose(hit.text):
+    if may_hold_dose(hit):
         found.append(WARNING_DOSE)
     if has_print_references(hit.text):
         found.append(WARNING_PRINT_REFS)
@@ -175,8 +201,10 @@ def continuation_snippet(hit: Hit, raw_pages: dict[int, str] | None) -> str | No
     The start of the next page when the chunk continues next (preferred), otherwise the end of
     the previous page. None when the chunk has no dose or no cue, or the neighbour is not in the
     cache (a page outside the slice). It is shown apart from the quote and is never part of it.
+    A chunk that ends on a number with no unit ("dexamethasone 2 to") counts as a dose too: the
+    unit was cut off by the page break, so the dose pattern cannot see it (see `may_hold_dose`).
     """
-    if not raw_pages or not contains_dose(hit.text):
+    if not raw_pages or not may_hold_dose(hit):
         return None
     if hit.continues_next:
         raw = raw_pages.get(hit.pdf_index + 1)
@@ -262,6 +290,207 @@ def trace_hits(hits: list[Hit]) -> list[TraceHit]:
     ]
 
 
+def local_answer(
+    question: str,
+    collection: chromadb.Collection,
+    settings: Settings,
+    raw_pages: dict[int, str] | None,
+    reranker: Scorer | None,
+    selector: Selector | None,
+    query_rewriter: Callable[[str], str] | None,
+    request_id: str,
+    trace: Trace,
+) -> AskResponse:
+    """The local answer: search, gate, optional model pick, and the stored chunk as the quote."""
+    trace.gate, trace.cutoff = "cosine", settings.cutoff  # undo what a failed reader attempt set
+    stage = time.perf_counter()
+    spelled = expand_question(question, definitions(collection)) if settings.expand else question
+    rewritten = question
+    if query_rewriter is not None and reranker is not None and settings.hybrid:
+        if contains_patient_details(question):
+            trace.query_rewrite = "withheld"
+        else:
+            stage = time.perf_counter()
+            try:
+                rewritten = query_rewriter(question)
+                trace.query_rewrite = (
+                    "used" if rewritten.casefold() != question.casefold() else "unchanged"
+                )
+            except SelectorError as error:
+                trace.query_rewrite = "failed"
+                trace.query_rewrite_error = error.reason
+            except Exception:  # noqa: BLE001 - a rewrite failure falls back to the original
+                trace.query_rewrite = "failed"
+                trace.query_rewrite_error = "unexpected"
+            trace.rewrite_ms = elapsed_ms(stage)
+    rewritten_spelled = (
+        expand_question(rewritten, definitions(collection)) if settings.expand else rewritten
+    )
+    alternatives = list(dict.fromkeys((spelled, rewritten, rewritten_spelled)))
+    alternatives = [text for text in alternatives if text != question]
+    if reranker is not None and settings.hybrid:
+        hits = hybrid_search(collection, question, settings.top_k, alternatives)
+    else:
+        hits = search(collection, question, settings.top_k)
+    trace.search_ms = elapsed_ms(stage)
+    if reranker is not None and hits:
+        stage = time.perf_counter()
+        try:
+            hits = rerank(reranker, spelled, hits)
+            trace.gate, trace.cutoff = "rerank", settings.rerank_cutoff
+        except Exception:  # noqa: BLE001 - a scorer failure must fall back to Step A, not crash
+            print("warning: the re-ranker failed; using cosine distance", file=sys.stderr)
+        trace.rerank_ms = elapsed_ms(stage)
+    trace.hits = trace_hits(hits)
+    if trace.gate == "rerank":
+        best = within_score(hits, settings.rerank_cutoff)
+    else:
+        best = within_cutoff(hits, settings.cutoff)
+    if selector is not None and hits:
+        if contains_patient_details(question):
+            # Nothing leaves the machine: the local answer stands and the trace says why.
+            trace.selector, trace.selector_error = "withheld", "patient_details"
+        else:
+            stage = time.perf_counter()
+            best = select_hit(selector, question, hits, trace, best)
+            trace.select_ms = elapsed_ms(stage)
+    if best is not None and settings.rare_chunks >= 0:
+        lacking = missing_rare_words(
+            question,
+            best.text,
+            chunk_counts(collection),
+            settings.rare_chunks,
+            int(settings.uncommon_share * collection.count()),
+        )
+        if lacking:
+            trace.missing_rare_words = len(lacking)  # the count only, never the words
+            best = None
+    if best is None:
+        response = AskResponse(
+            status=Status.NO_ANSWER, request_id=request_id, message=NO_ANSWER, trace=trace
+        )
+    else:
+        response = AskResponse(
+            status=Status.ANSWER,
+            request_id=request_id,
+            trace=trace,
+            alternates=alternates_for(best, hits, settings, raw_pages, trace.gate == "rerank"),
+            **answer_from(best, raw_pages),
+        )
+    return response
+
+
+def read_answer(
+    question: str,
+    collection: chromadb.Collection,
+    settings: Settings,
+    raw_pages: dict[int, str] | None,
+    reranker: Scorer,
+    reader: AnswerReader,
+    request_id: str,
+    trace: Trace,
+) -> AskResponse | None:
+    """The online reader's answer, or "I don't know", or None when the local answer must decide.
+
+    None means: the question was withheld (it may hold a person's details), the search or a model
+    call failed, or the answer held a number that its sources do not. The trace says which.
+    Passages are shown exactly as stored: the first one it used is the quote, the rest follow as
+    alternates. The reader alone decides "I don't know" here (measured: 39 of 40 unanswerable
+    questions refused, the one answer being a dose the book does hold).
+    """
+    if contains_patient_details(question):
+        trace.reader, trace.reader_error = "withheld", "patient_details"
+        return None
+    stage = time.perf_counter()
+    try:
+        queries = reader.plan(question)
+    except Exception as error:  # noqa: BLE001 - a planner failure means a plain search, not a crash
+        queries = [question]
+        trace.reader_error = "plan_" + (
+            error.reason if isinstance(error, ReaderError) else "unexpected"
+        )
+    trace.plan_ms, trace.reader_queries = elapsed_ms(stage), len(queries)
+    stage = time.perf_counter()
+    try:
+        known = definitions(collection) if settings.expand else {}
+        hits = build_pool(collection, reranker, settings, queries, known)
+    except Exception:  # noqa: BLE001 - a search failure falls back to the local answer
+        trace.reader, trace.reader_error = "failed", "search"
+        return None
+    trace.search_ms, trace.hits = elapsed_ms(stage), trace_hits(hits)
+    trace.gate, trace.cutoff, trace.reader_pool = "reader", settings.rerank_cutoff, len(hits)
+    if not hits:
+        return None
+    passages = [
+        ReaderPassage(
+            f"c{number}",
+            where_text(hit.page_label, hit.pdf_index + 1),
+            hit.context.rstrip(": "),
+            hit.text,
+        )
+        for number, hit in enumerate(hits, start=1)
+    ]
+    stage = time.perf_counter()
+    try:
+        reading = reader.read(question, passages)
+    except Exception as error:  # noqa: BLE001 - a reader failure falls back to the local answer
+        trace.reader = "failed"
+        trace.reader_error = error.reason if isinstance(error, ReaderError) else "unexpected"
+        trace.read_ms = elapsed_ms(stage)
+        return None
+    trace.read_ms, trace.llm_model = elapsed_ms(stage), reading.model
+    trace.tokens_sent, trace.tokens_received = reading.tokens_sent, reading.tokens_received
+    if reading.answer is None:
+        trace.reader = "no_answer"
+        return AskResponse(
+            status=Status.NO_ANSWER, request_id=request_id, message=NO_ANSWER, trace=trace
+        )
+    by_id = {passage.id: hit for passage, hit in zip(passages, hits, strict=True)}
+    cited = [by_id[source] for source in reading.source_ids]
+    if numbers_unsupported(reading.answer, [hit.text for hit in cited]):
+        trace.reader, trace.reader_error = "unverified", "number_not_in_sources"
+        return None
+    if settings.rare_chunks >= 0:
+        # The same rare-word rule as the local answer, applied to everything the answer cited: a
+        # rare word of the question (a drug the book never names) must be in the cited passages, or
+        # be a brand name whose generic name is. Otherwise the answer is about something else.
+        # Only the strict half of the rule: the model reads several passages and rewords, so the
+        # "two uncommon words together" half (made for one wrong page) refused good answers.
+        lacking = missing_rare_words(
+            question,
+            with_brands_of_found_generics(" ".join(hit.text for hit in cited), queries),
+            chunk_counts(collection),
+            settings.rare_chunks,
+        )
+        if lacking:
+            trace.missing_rare_words = len(lacking)  # the count only, never the words
+            trace.reader, trace.reader_error = "unverified", "term_not_in_sources"
+            return None
+    best, rest = cited[0], cited[1:]
+    fields = answer_from(best, raw_pages)
+    if WARNING_DOSE not in fields["warnings"] and (
+        contains_dose(reading.answer) or any(may_hold_dose(hit) for hit in rest)
+    ):
+        fields["warnings"] = [*fields["warnings"], WARNING_DOSE]
+        where = where_text(best.page_label, best.pdf_index + 1)
+        fields["notes"] = notes_for(best, fields["warnings"], where)
+    others = []
+    for hit in rest:
+        extra = answer_from(hit, raw_pages)
+        extra.pop("raw_page_text")
+        others.append(Passage(**extra))
+    trace.reader, trace.reader_cited = "openrouter", len(cited)
+    return AskResponse(
+        status=Status.ANSWER,
+        request_id=request_id,
+        trace=trace,
+        answer=reading.answer,
+        answer_gaps=reading.not_covered or None,
+        alternates=others,
+        **fields,
+    )
+
+
 def ask(
     question: str,
     collection: chromadb.Collection | None,
@@ -269,6 +498,8 @@ def ask(
     raw_pages: dict[int, str] | None = None,
     reranker: Scorer | None = None,
     selector: Selector | None = None,
+    query_rewriter: Callable[[str], str] | None = None,
+    reader: AnswerReader | None = None,
 ) -> AskResponse:
     """Answer one question. The question length limit belongs to the API, not to this function.
 
@@ -278,6 +509,10 @@ def ask(
     With a `selector` (the optional model) the model picks one of the hits by id, or none, and
     that pick decides alone. If the model call fails, the answer falls back to the gate above and
     the trace says so. The model never writes the quote: the stored chunk is printed.
+
+    With a `reader` (the optional online reader) the question is first planned and read: the answer
+    is written by the model from up to 12 stored passages, which are shown as its sources. Any
+    failure, a withheld question or an unverified number falls back to the local answer above.
     """
     started = time.perf_counter()
     request_id = uuid.uuid4().hex
@@ -295,61 +530,16 @@ def ask(
             status=Status.UNAVAILABLE, request_id=request_id, message=UNAVAILABLE, trace=trace
         )
     else:
-        stage = time.perf_counter()
-        spelled = (
-            expand_question(question, definitions(collection)) if settings.expand else question
-        )
-        if reranker is not None and settings.hybrid:
-            hits = hybrid_search(
-                collection, question, settings.top_k, spelled if spelled != question else None
+        response = None
+        if reader is not None and reranker is not None and settings.hybrid:
+            response = read_answer(
+                question, collection, settings, raw_pages, reranker, reader, request_id, trace
             )
-        else:
-            hits = search(collection, question, settings.top_k)
-        trace.search_ms = elapsed_ms(stage)
-        if reranker is not None and hits:
-            stage = time.perf_counter()
-            try:
-                hits = rerank(reranker, spelled, hits)
-                trace.gate, trace.cutoff = "rerank", settings.rerank_cutoff
-            except Exception:  # noqa: BLE001 - a scorer failure must fall back to Step A, not crash
-                print("warning: the re-ranker failed; using cosine distance", file=sys.stderr)
-            trace.rerank_ms = elapsed_ms(stage)
-        trace.hits = trace_hits(hits)
-        if trace.gate == "rerank":
-            best = within_score(hits, settings.rerank_cutoff)
-        else:
-            best = within_cutoff(hits, settings.cutoff)
-        if selector is not None and hits:
-            if contains_patient_details(question):
-                # Nothing leaves the machine: the local answer stands and the trace says why.
-                trace.selector, trace.selector_error = "withheld", "patient_details"
-            else:
-                stage = time.perf_counter()
-                best = select_hit(selector, question, hits, trace, best)
-                trace.select_ms = elapsed_ms(stage)
-        if best is not None and settings.rare_chunks >= 0:
-            lacking = missing_rare_words(
-                question,
-                best.text,
-                chunk_counts(collection),
-                settings.rare_chunks,
-                int(settings.uncommon_share * collection.count()),
-            )
-            if lacking:
-                trace.missing_rare_words = len(lacking)  # the count only, never the words
-                best = None
-        if best is None:
-            response = AskResponse(
-                status=Status.NO_ANSWER, request_id=request_id, message=NO_ANSWER, trace=trace
-            )
-        else:
-            response = AskResponse(
-                status=Status.ANSWER,
-                request_id=request_id,
-                trace=trace,
-                alternates=alternates_for(best, hits, settings, raw_pages, trace.gate == "rerank"),
-                **answer_from(best, raw_pages),
-            )
+        if response is None:
+            response = local_answer(
+                question, collection, settings, raw_pages, reranker, selector, query_rewriter,
+                request_id, trace,
+            )  # fmt: skip
     response.trace.total_ms = elapsed_ms(started)
     try:
         log_trace(response, settings, question)
@@ -431,13 +621,31 @@ def log_trace(response: AskResponse, settings: Settings, question: str | None = 
         record["selector_error"] = response.trace.selector_error
         record["tokens_sent"] = response.trace.tokens_sent
         record["tokens_received"] = response.trace.tokens_received
+    if response.trace.query_rewrite != "disabled":
+        record["query_rewrite"] = response.trace.query_rewrite
+        if response.trace.query_rewrite_error:
+            record["query_rewrite_error"] = response.trace.query_rewrite_error
+    if response.trace.reader != "local" or response.trace.reader_error:
+        record["reader"] = response.trace.reader
+        record["reader_error"] = response.trace.reader_error
+        record["reader_counts"] = {
+            "queries": response.trace.reader_queries,
+            "pool": response.trace.reader_pool,
+            "cited": response.trace.reader_cited,
+        }
+        record["llm_model"] = response.trace.llm_model
+        record["tokens_sent"] = response.trace.tokens_sent
+        record["tokens_received"] = response.trace.tokens_received
     record["timing_ms"] = {
         name: value
         for name, value in (
             ("total", response.trace.total_ms),
             ("search", response.trace.search_ms),
+            ("rewrite", response.trace.rewrite_ms),
             ("rerank", response.trace.rerank_ms),
             ("select", response.trace.select_ms),
+            ("plan", response.trace.plan_ms),
+            ("read", response.trace.read_ms),
         )
         if value is not None
     }

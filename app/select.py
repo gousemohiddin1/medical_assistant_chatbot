@@ -24,6 +24,13 @@ TOOL_NAME = "choose_chunk"
 KEY_VARIABLE = "OPENROUTER_API_KEY"
 PROVIDER = "anthropic"  # the request asks OpenRouter to use only this provider, no fallback
 RETRY_STATUS_FROM = 500  # a 5xx status or a timeout gets one retry; a 4xx does not
+REWRITE_TOOL = "rewrite_question"
+REWRITE_PROMPT = (
+    "Rewrite the user's reference-book question as one concise search query using likely standard "
+    "medical terminology and useful synonyms. Preserve the requested fact and do not answer it, "
+    "add assumptions, or include patient details not present in the question. Return only the "
+    "alternate query through the tool."
+)
 
 # (chunk id, stored text) for each candidate, in the order the model should see them
 Candidates = Sequence[tuple[str, str]]
@@ -95,6 +102,61 @@ def build_request(
     }
 
 
+def build_rewrite_request(question: str, model: str, max_tokens: int) -> dict[str, object]:
+    """The OpenRouter request for one alternate search wording; no book text is included."""
+    return {
+        "model": model,
+        "temperature": 0,
+        "max_tokens": max_tokens,
+        "messages": [
+            {"role": "system", "content": REWRITE_PROMPT},
+            {"role": "user", "content": f"Question (JSON): {json.dumps(question)}"},
+        ],
+        "tools": [
+            {
+                "type": "function",
+                "function": {
+                    "name": REWRITE_TOOL,
+                    "description": "Return one concise alternate search query.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {"alternate_query": {"type": "string"}},
+                        "required": ["alternate_query"],
+                        "additionalProperties": False,
+                    },
+                },
+            }
+        ],
+        "tool_choice": {"type": "function", "function": {"name": REWRITE_TOOL}},
+        "provider": {"only": [PROVIDER], "allow_fallbacks": False},
+    }
+
+
+def parse_rewrite_reply(body: object) -> str:
+    """Read one bounded, single-line alternate query from the required tool call."""
+    try:
+        calls = body["choices"][0]["message"]["tool_calls"]  # type: ignore[index]
+        if not isinstance(calls, list) or len(calls) != 1:
+            raise SelectorError("bad_rewrite_reply")
+        function = calls[0].get("function") if isinstance(calls[0], dict) else None
+        if not isinstance(function, dict) or function.get("name") != REWRITE_TOOL:
+            raise SelectorError("bad_rewrite_reply")
+        arguments = json.loads(function.get("arguments") or "")
+    except SelectorError:
+        raise
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise SelectorError("bad_rewrite_reply") from None
+    if not isinstance(arguments, dict) or set(arguments) != {"alternate_query"}:
+        raise SelectorError("bad_rewrite_reply")
+    alternate = arguments["alternate_query"]
+    if not isinstance(alternate, str):
+        raise SelectorError("bad_rewrite_reply")
+    alternate = " ".join(alternate.split())
+    if not alternate or len(alternate) > 500:
+        raise SelectorError("bad_rewrite_query")
+    return alternate
+
+
 def parse_reply(body: object, ids: Sequence[str], model: str) -> Selection:
     """The Selection in a reply body, or SelectorError. Strict: exactly one valid tool call."""
     try:
@@ -162,6 +224,13 @@ class OpenRouterSelector:
         reply = self._post(body)
         return parse_reply(reply, [chunk_id for chunk_id, _ in candidates], self.model)
 
+    def rewrite_question(self, question: str) -> str:
+        """Generate one alternate query from the question alone."""
+        if not self._api_key:
+            raise SelectorError("no_key")
+        body = build_rewrite_request(question, self.model, self.max_tokens)
+        return parse_rewrite_reply(self._post(body))
+
     def _post(self, body: dict[str, object], attempt: int = 1) -> object:
         headers = {"Authorization": f"Bearer {self._api_key}"}
         try:
@@ -219,3 +288,10 @@ def load_selector(settings: Settings) -> OpenRouterSelector | None:
             file=sys.stderr,
         )
     return selector
+
+
+def load_query_rewriter(settings: Settings) -> Callable[[str], str] | None:
+    """The optional query rewriter, off unless explicitly enabled in settings."""
+    if not settings.query_rewrite:
+        return None
+    return make_selector(settings).rewrite_question

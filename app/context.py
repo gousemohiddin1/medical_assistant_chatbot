@@ -23,6 +23,7 @@ MIN_TITLE_WORD = 4  # a lowercase word at least this long means the line is not 
 # A heading line never ends like a sentence, a list item or a split word.
 NOT_A_HEADING_END = (".", ",", ";", ":", "?", "!", ")", "]", "-")
 SENTENCE_END = (".", "?", "!")
+MAX_ALIAS_CHARS = 100  # the longest "(other name; other name)" line under a heading
 LABEL_START_LENGTH = 60  # how much of a chunk is searched for in the page text
 # A heading inside a chunk decides the chunk's label only when at least this many characters of
 # the chunk follow it; otherwise the next chunk, which starts at the heading, takes it.
@@ -138,10 +139,30 @@ def find_headings(lines: Sequence[str]) -> list[tuple[int, str]]:
         if not lines[number - 1].rstrip().endswith(SENTENCE_END):
             continue
         following = lines[number + 1]
+        alias = ""
+        if is_alias_line(following):
+            # "Hemorrhoids" then "(Piles)": the title has a second line of other names.
+            alias = following.strip()
+            following = lines[number + 2] if number + 2 < len(lines) else ""
         if not (following[:1].isupper() or following.startswith("•")):
             continue
-        found.append((number, line))
+        found.append((number, f"{line} {alias}" if alias else line))
     return found
+
+
+def is_alias_line(raw: str) -> bool:
+    """True for a line of other names under a heading: "(Piles)" or "(Turista)".
+
+    It starts in column 0 with a bracket, ends with the closing bracket and is short, so a
+    sentence that begins with a bracket is not taken for one.
+    """
+    line = raw.strip()
+    return (
+        raw == raw.lstrip()
+        and line.startswith("(")
+        and line.endswith(")")
+        and len(line) <= MAX_ALIAS_CHARS
+    )
 
 
 def heading_positions(text: str, headings: Sequence[tuple[int, str]]) -> list[tuple[int, str]]:

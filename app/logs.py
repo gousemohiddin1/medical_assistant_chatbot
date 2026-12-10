@@ -16,7 +16,7 @@ from pathlib import Path
 
 from app.config import Settings, load_settings
 
-STAGES = ("total", "search", "rerank", "select")
+STAGES = ("total", "search", "rewrite", "rerank", "select")
 
 
 @dataclass

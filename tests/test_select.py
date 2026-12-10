@@ -11,9 +11,12 @@ from app.select import (
     OpenRouterSelector,
     SelectorError,
     build_request,
+    build_rewrite_request,
+    load_query_rewriter,
     load_selector,
     make_selector,
     parse_reply,
+    parse_rewrite_reply,
 )
 
 CANDIDATES = [("10:0", "Measles causes a rash."), ("10:1", "Mumps causes swelling.")]
@@ -52,6 +55,25 @@ def ok_handler(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, json=tool_reply())
 
 
+def rewrite_reply(query: object = "epinephrine treatment for anaphylaxis") -> dict:
+    return {
+        "choices": [
+            {
+                "message": {
+                    "tool_calls": [
+                        {
+                            "function": {
+                                "name": "rewrite_question",
+                                "arguments": json.dumps({"alternate_query": query}),
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+
+
 # --- the request ----------------------------------------------------------------------------
 
 
@@ -67,6 +89,18 @@ def test_the_request_holds_the_question_the_chunks_and_the_fixed_rules() -> None
     assert tool["name"] == "choose_chunk"
     assert tool["parameters"]["properties"]["chunk_id"]["enum"] == ["10:0", "10:1", NONE_ID]
     assert body["tool_choice"] == {"type": "function", "function": {"name": "choose_chunk"}}
+    assert body["provider"] == {"only": ["anthropic"], "allow_fallbacks": False}
+
+
+def test_rewrite_request_contains_only_the_question_and_a_constrained_tool() -> None:
+    body = build_rewrite_request("What treats anaphylaxis?", "m", 100)
+    assert body["model"] == "m" and body["max_tokens"] == 100
+    system, user = body["messages"]
+    assert "do not answer it" in system["content"]
+    assert json.loads(user["content"].removeprefix("Question (JSON): ")) == (
+        "What treats anaphylaxis?"
+    )
+    assert body["tools"][0]["function"]["name"] == "rewrite_question"
     assert body["provider"] == {"only": ["anthropic"], "allow_fallbacks": False}
 
 
@@ -95,6 +129,28 @@ def test_a_valid_tool_call_gives_the_id_and_the_token_counts() -> None:
 
 def test_none_is_a_valid_choice() -> None:
     assert parse_reply(tool_reply("none"), ["10:0"], "m").chunk_id == NONE_ID
+
+
+def test_rewrite_reply_is_trimmed_and_whitespace_is_collapsed() -> None:
+    assert parse_rewrite_reply(rewrite_reply("  epinephrine\n treatment ")) == (
+        "epinephrine treatment"
+    )
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"choices": []},
+        {"choices": [{"message": {"tool_calls": []}}]},
+        rewrite_reply(""),
+        rewrite_reply("x" * 501),
+        rewrite_reply(12),
+    ],
+)
+def test_invalid_rewrite_replies_are_rejected(body) -> None:
+    with pytest.raises(SelectorError):
+        parse_rewrite_reply(body)
 
 
 @pytest.mark.parametrize(
@@ -145,6 +201,22 @@ def test_the_call_posts_to_the_chat_endpoint_with_the_key_in_the_header_only() -
     assert request.headers["authorization"] == f"Bearer {KEY}"
     assert KEY not in request.content.decode()
     assert json.loads(request.content)["messages"][1]["content"].startswith("Question: ")
+
+
+def test_rewrite_call_sends_the_question_without_candidate_text() -> None:
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json=rewrite_reply())
+
+    selector = selector_with(handler)
+    assert selector.rewrite_question("What treats anaphylaxis?") == (
+        "epinephrine treatment for anaphylaxis"
+    )
+    user = seen[0]["messages"][1]["content"]
+    assert "What treats anaphylaxis?" in user
+    assert "Measles" not in user and "Chunks" not in user
 
 
 def test_no_key_fails_without_any_request() -> None:
@@ -241,6 +313,13 @@ def test_make_selector_reads_the_key_from_the_environment(settings, monkeypatch)
 
 def test_load_selector_is_none_unless_the_selector_is_llm(settings) -> None:
     assert load_selector(settings) is None
+
+
+def test_query_rewriter_loader_is_opt_in(settings, monkeypatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", KEY)
+    assert load_query_rewriter(settings) is None
+    rewrite = load_query_rewriter(dataclasses.replace(settings, query_rewrite=True))
+    assert callable(rewrite)
 
 
 def test_load_selector_warns_when_the_key_is_missing(settings, monkeypatch, capsys) -> None:

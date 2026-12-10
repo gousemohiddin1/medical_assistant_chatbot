@@ -8,6 +8,7 @@ from app.context import (
     find_headings,
     has_lowercase_long_word,
     heading_positions,
+    is_alias_line,
     label_text,
     labels_for_page,
     page_body_lines,
@@ -109,6 +110,48 @@ def test_lines_that_only_look_like_headings_are_left_out(lines: tuple[str, ...])
 def test_a_heading_followed_by_a_bullet_list_is_found() -> None:
     assert headings_in("It ends here.", "Treatment", "• Oral prednisone", "• Rest") == ["Treatment"]
     assert headings_in("It ends here.", "Treatment", " • indented bullet", "Text.") == []
+
+
+def test_a_title_with_a_line_of_other_names_is_one_heading() -> None:
+    assert headings_in(
+        "It ends here.",
+        "Nonketotic Hyperosmolar Syndrome",
+        "(Hyperosmolar Hyperglycemic State)",
+        "Nonketotic hyperosmolar syndrome is rare.",
+    ) == ["Nonketotic Hyperosmolar Syndrome (Hyperosmolar Hyperglycemic State)"]
+    assert headings_in("It ends here.", "Hemorrhoids", "(Piles)", "• Itching") == [
+        "Hemorrhoids (Piles)"
+    ]
+
+
+def test_the_line_number_of_a_heading_with_other_names_is_the_title_line() -> None:
+    assert find_headings(["It ends.", "Hemorrhoids", "(Piles)", "Text here."]) == [
+        (1, "Hemorrhoids (Piles)")
+    ]
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        # the alias line is the last line: nothing follows it
+        ("It ends here.", "Hemorrhoids", "(Piles)"),
+        # a lowercase continuation after the alias: the title is part of a sentence
+        ("It ends here.", "Hemorrhoids", "(Piles)", "and so on."),
+        # an indented bracket line is the rest of a sentence, not an alias
+        ("It ends here.", "Hemorrhoids", " (Piles)", "Text here."),
+    ],
+)
+def test_a_title_with_a_doubtful_alias_line_is_left_out(lines: tuple[str, ...]) -> None:
+    assert headings_in(*lines) == []
+
+
+def test_is_alias_line() -> None:
+    assert is_alias_line("(Piles)")
+    assert is_alias_line("(Paralytic Ileus; Adynamic Ileus; Paresis)")
+    assert not is_alias_line(" (Piles)")  # indented
+    assert not is_alias_line("(see p. 12) is a sentence start")  # does not end with a bracket
+    assert not is_alias_line("Piles")
+    assert not is_alias_line("(" + "x" * 120 + ")")  # too long to be a list of names
 
 
 def test_the_first_and_last_lines_are_never_headings() -> None:

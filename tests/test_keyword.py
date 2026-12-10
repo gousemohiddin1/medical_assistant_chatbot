@@ -1,6 +1,8 @@
+import chromadb
 import numpy as np
+from chromadb.config import Settings as ChromaSettings
 
-from app.keyword import build_index, fuse, tokens
+from app.keyword import build_index, fuse, hybrid_search, tokens
 
 IDS = ["a", "b", "c"]
 DOCS = [
@@ -44,3 +46,38 @@ def test_fuse_puts_a_chunk_in_both_lists_first() -> None:
 
 def test_fuse_of_nothing_is_empty() -> None:
     assert fuse([], []) == []
+
+
+def test_hybrid_search_includes_candidates_found_by_each_alternate_query(
+    tmp_path, fake_embedder
+) -> None:
+    client = chromadb.PersistentClient(
+        path=str(tmp_path / "chroma"), settings=ChromaSettings(anonymized_telemetry=False)
+    )
+    collection = client.create_collection(
+        "multi_query_test",
+        embedding_function=fake_embedder,
+        configuration={"hnsw": {"space": "cosine"}},
+    )
+    metadata = [
+        {
+            "doc_name": "Test Book",
+            "pdf_index": index,
+            "page_label": str(index + 1),
+            "chunk_no": 0,
+            "continues_prev": False,
+            "continues_next": False,
+            "placeholders": "[]",
+            "context": "",
+        }
+        for index in range(2)
+    ]
+    collection.upsert(
+        ids=["rash", "edoxaban"],
+        documents=["Measles causes a rash.", "Edoxaban treats venous thrombosis."],
+        metadatas=metadata,
+    )
+
+    hits = hybrid_search(collection, "measles rash", 2, ["edoxaban thrombosis"])
+
+    assert {hit.id for hit in hits} == {"rash", "edoxaban"}

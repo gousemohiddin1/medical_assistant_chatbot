@@ -29,6 +29,8 @@ from app.search import open_collection
 from app.select import make_selector
 
 s = load_settings()
+if os.environ.get("RARE"):
+    s = dataclasses.replace(s, rare_chunks=int(os.environ["RARE"]))
 if os.environ.get("TOP_K"):
     s = dataclasses.replace(s, top_k=int(os.environ["TOP_K"]))
 c = open_collection(

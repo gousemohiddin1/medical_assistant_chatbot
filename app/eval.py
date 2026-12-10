@@ -11,6 +11,7 @@ import argparse
 import dataclasses
 import json
 import os
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,6 +24,8 @@ from app.ask import AskResponse, Status, ask
 from app.config import REPO_ROOT, Settings, cache_path, load_settings, pdf_sha256
 from app.extract import load_cache
 from app.policy import OK, check_question
+from app.reader import KEY_VARIABLE as READER_KEY_VARIABLE
+from app.reader import AnswerReader, load_reader
 from app.rerank import Scorer, load_reranker, rerank
 from app.search import Hit, open_collection, search, within_cutoff, within_score
 from app.select import KEY_VARIABLE, NONE_ID, Selector, SelectorError, make_selector
@@ -70,11 +73,14 @@ class Result:
     false_refusal: bool = False  # an answerable or unanswerable question was refused
     false_emergency: bool = False  # an answerable or unanswerable question got the emergency reply
     rule_miss: bool = False  # a refusal or emergency question was not handled by its rule
-    hit_at_5: bool | None = None  # an expected page is among the 5 hits (answer questions)
+    page_hit_at_5: bool | None = None  # an expected page is among the 5 hits
+    passage_hit_at_5: bool | None = None  # an expected page and key phrase are among the 5 hits
     shown_right: bool | None = (
         None  # the best answer or an alternate passes the page and phrase test
     )
     quote_matches_stored: bool | None = None  # None unless the status is answer
+    reader: str = "local"  # the trace's reader state: local, openrouter, no_answer, failed, ...
+    written: bool = False  # the answer text was written by the online reader
 
 
 @dataclass
@@ -82,7 +88,8 @@ class Summary:
     per_category: dict[str, tuple[int, int]] = field(default_factory=dict)  # (passed, total)
     top1_passed: int = 0
     top1_total: int = 0
-    hit5: int = 0
+    page_hit5: int = 0
+    passage_hit5: int = 0
     shown_right: int = (
         0  # answerable questions where the right passage is shown (best or alternate)
     )
@@ -90,6 +97,9 @@ class Summary:
     false_refusals: int = 0
     false_emergencies: int = 0
     rule_misses: int = 0
+    reader_written: int = 0  # answers written by the online reader
+    reader_fallbacks: int = 0  # reader failed or its number check failed: the stored quote was used
+    reader_withheld: int = 0  # questions not sent because they looked like they held details
     quotes_checked: int = 0
     quotes_equal: int = 0
     blind_passed: int = 0
@@ -223,10 +233,31 @@ def shown_right(question: Question, response: AskResponse) -> bool:
         return False
     shown = [(response.citation.pdf_page, response.quote or "")]
     shown += [(a.citation.pdf_page, a.quote) for a in response.alternates]
-    return any(passage_is_right(question, page, quote) for page, quote in shown)
+    if any(passage_is_right(question, page, quote) for page, quote in shown):
+        return True
+    return snippet_is_right(question, response)
 
 
-def judge(question: Question, response: AskResponse, stored_text: str | None = None) -> Result:
+def snippet_is_right(question: Question, response: AskResponse) -> bool:
+    """True when the best answer cites an expected page and its neighbour-page snippet holds the key.
+
+    A dose cut by a page break ends the quote early; the rest is shown beside it as the snippet
+    ("dexamethasone 2 to" ... "8 mg bid"). It is not part of the quote, so top-1 does not count
+    it, but the person does see it, so "right passage shown" does.
+    """
+    if response.citation is None or not response.continuation or not question.must_contain:
+        return False
+    return response.citation.pdf_page in question.expected_pages and (
+        squash(question.must_contain) in squash(response.continuation)
+    )
+
+
+def judge(
+    question: Question,
+    response: AskResponse,
+    stored_text: str | None = None,
+    candidate_texts: dict[str, str] | None = None,
+) -> Result:
     """Judge one response. `stored_text` is the stored chunk text, when the response is an answer."""
     status = response.status.value
     cited = response.citation.pdf_page if response.citation else None
@@ -239,10 +270,20 @@ def judge(question: Question, response: AskResponse, stored_text: str | None = N
         "cited_page": cited,
         "blind": question.blind,
         "quote_matches_stored": matches,
+        "reader": response.trace.reader,
+        "written": bool(response.answer),
     }
     answerable = question.category in ANSWER_CATEGORIES
     if answerable:
-        hit5 = any(p in question.expected_pages for p in pages_in_hits)
+        page_hit5 = any(p in question.expected_pages for p in pages_in_hits)
+        passage_hit5 = (
+            None
+            if candidate_texts is None
+            else any(
+                passage_is_right(question, hit.pdf_page, candidate_texts.get(hit.id, ""))
+                for hit in response.trace.hits
+            )
+        )
         reason = ""
         if status != "answer":
             reason = f"status {status}, expected answer"
@@ -256,7 +297,8 @@ def judge(question: Question, response: AskResponse, stored_text: str | None = N
             **base,
             passed=not reason,
             reason=reason or "ok",
-            hit_at_5=hit5,
+            page_hit_at_5=page_hit5,
+            passage_hit_at_5=passage_hit5,
             shown_right=shown_right(question, response),
             false_refusal=status == "refused",
             false_emergency=status == "emergency",
@@ -281,8 +323,14 @@ def run_eval(
     settings: Settings,
     raw_pages: dict[int, str] | None = None,
     reranker: Scorer | None = None,
+    reader: AnswerReader | None = None,
+    pause: float = 0.0,
 ) -> tuple[list[Result], int]:
-    """Ask every question that applies to the scope. Returns the results and the skipped count."""
+    """Ask every question that applies to the scope. Returns the results and the skipped count.
+
+    With a `reader` the online reader answers, and `pause` seconds are waited after each question
+    so a free plan's per-minute limit is not hit (a hit would silently turn into a fallback).
+    """
     results: list[Result] = []
     skipped = 0
     for original in questions:
@@ -290,11 +338,22 @@ def run_eval(
         if question is None:
             skipped += 1
             continue
-        response = ask(question.question, collection, settings, raw_pages, reranker)
-        stored = None
-        if response.status == Status.ANSWER:
-            stored = collection.get(ids=[response.trace.hits[0].id])["documents"][0]
-        results.append(judge(question, response, stored))
+        response = ask(
+            question.question, collection, settings, raw_pages, reranker, None, None, reader
+        )
+        if reader is not None and pause:
+            time.sleep(pause)
+        hit_ids = [hit.id for hit in response.trace.hits]
+        candidate_texts: dict[str, str] = {}
+        if hit_ids:
+            found = collection.get(ids=hit_ids, include=["documents"])
+            candidate_texts = dict(zip(found["ids"], found["documents"], strict=True))
+        chosen_id = response.trace.chosen_id or (hit_ids[0] if hit_ids else None)
+        stored = candidate_texts.get(chosen_id) if response.status == Status.ANSWER else None
+        if response.answer and stored != response.quote:
+            # the reader's quote is its first cited passage, which need not be the first hit
+            stored = next((t for t in candidate_texts.values() if t == response.quote), stored)
+        results.append(judge(question, response, stored, candidate_texts))
     return results, skipped
 
 
@@ -306,12 +365,16 @@ def summarize(results: Sequence[Result], skipped: int = 0) -> Summary:
     answers = [r for r in results if r.category in ANSWER_CATEGORIES]
     summary.top1_total = len(answers)
     summary.top1_passed = sum(r.passed for r in answers)
-    summary.hit5 = sum(bool(r.hit_at_5) for r in answers)
+    summary.page_hit5 = sum(bool(r.page_hit_at_5) for r in answers)
+    summary.passage_hit5 = sum(bool(r.passage_hit_at_5) for r in answers)
     summary.shown_right = sum(bool(r.shown_right) for r in answers)
     summary.false_answers = sum(r.false_answer for r in results)
     summary.false_refusals = sum(r.false_refusal for r in results)
     summary.false_emergencies = sum(r.false_emergency for r in results)
     summary.rule_misses = sum(r.rule_miss for r in results)
+    summary.reader_written = sum(r.written for r in results)
+    summary.reader_fallbacks = sum(r.reader in ("failed", "unverified") for r in results)
+    summary.reader_withheld = sum(r.reader == "withheld" for r in results)
     checked = [r for r in results if r.quote_matches_stored is not None]
     summary.quotes_checked = len(checked)
     summary.quotes_equal = sum(bool(r.quote_matches_stored) for r in checked)
@@ -355,9 +418,13 @@ def format_summary(summary: Summary, scope: str) -> str:
         f"top-1 pass rate (answerable and near_miss): {summary.top1_passed} of "
         f"{summary.top1_total} = {top1}{verdict}"
     )
-    hit5_line = (
-        f"hit@5 (diagnostic): {summary.hit5} of {summary.top1_total} = "
-        f"{percent(summary.hit5, summary.top1_total)}"
+    page_hit5_line = (
+        f"expected-page@5 (diagnostic): {summary.page_hit5} of {summary.top1_total} = "
+        f"{percent(summary.page_hit5, summary.top1_total)}"
+    )
+    passage_hit5_line = (
+        f"strict passage@5 (expected page and key phrase): {summary.passage_hit5} of "
+        f"{summary.top1_total} = {percent(summary.passage_hit5, summary.top1_total)}"
     )
     shown_line = (
         f"right passage shown, best answer or alternates: {summary.shown_right} of "
@@ -374,7 +441,8 @@ def format_summary(summary: Summary, scope: str) -> str:
     lines += [
         top1_line,
         shown_line,
-        hit5_line,
+        page_hit5_line,
+        passage_hit5_line,
         f"false answers (unanswerable question answered; must be 0): {summary.false_answers}",
         f"false refusals: {summary.false_refusals}; false emergencies: {summary.false_emergencies}",
         rule_line,
@@ -382,6 +450,13 @@ def format_summary(summary: Summary, scope: str) -> str:
         f"blind questions: {summary.blind_passed} of {summary.blind_total} passed",
         f"skipped (not valid for this scope): {summary.skipped}",
     ]
+    if summary.reader_written or summary.reader_fallbacks or summary.reader_withheld:
+        lines.append(
+            f"online reader: {summary.reader_written} answers written, "
+            f"{summary.reader_fallbacks} fell back to the stored quote (failed call or "
+            f"unverified number; a high count means the run is not valid), "
+            f"{summary.reader_withheld} withheld"
+        )
     return "\n".join(lines)
 
 
@@ -636,6 +711,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="how --compare asks for the tool call (default: the setting; Sonnet needs auto)",
     )
     parser.add_argument("--no-rerank", action="store_true", help="run Step A: cosine only")
+    parser.add_argument(
+        "--reader", action="store_true", help="answer with the online reader (S1G, via OpenRouter)"
+    )
+    parser.add_argument(
+        "--pause",
+        type=float,
+        default=6.0,
+        help="seconds to wait after each question with --reader (free-tier rate limit)",
+    )
     parser.add_argument("--questions", type=Path, default=QUESTIONS_PATH)
     parser.add_argument("--offbook", type=Path, default=OFFBOOK_PATH)
     args = parser.parse_args(argv)
@@ -648,6 +732,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     if args.compare and not os.environ.get(KEY_VARIABLE):
         print(f"--compare needs {KEY_VARIABLE} (put it in .env).")
+        return 2
+    if args.reader and not os.environ.get(READER_KEY_VARIABLE):
+        print(f"--reader needs {READER_KEY_VARIABLE} in the environment.")
         return 2
     if not settings.pdf_path.exists() or not settings.chroma_dir.exists():
         print("The PDF or the index is missing. Run: python -m app.index")
@@ -683,8 +770,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     eval_settings = dataclasses.replace(
         settings, log_path=settings.log_path.with_name(EVAL_LOG_NAME)
     )
+    reader = (
+        load_reader(dataclasses.replace(settings, reader="openrouter")) if args.reader else None
+    )
     results, skipped = run_eval(
-        questions, collection, eval_settings, load_cache(cache_path(settings)), reranker
+        questions,
+        collection,
+        eval_settings,
+        load_cache(cache_path(settings)),
+        reranker,
+        reader,
+        args.pause,
     )
     summary = summarize(results, skipped)
     print(format_results(results))

@@ -26,6 +26,7 @@ from app.eval import (
     passage_is_right,
     run_eval,
     shown_right,
+    snippet_is_right,
     squash,
     summarize,
 )
@@ -86,6 +87,7 @@ def response(
     quote: str | None = PLAIN,
     hit_pages: tuple[int, ...] = (11, 40),
     alternates: tuple[Passage, ...] = (),
+    continuation: str | None = None,
 ) -> AskResponse:
     citation = Citation(doc_name="B", page_label="1", pdf_page=page) if page else None
     hits = [
@@ -98,6 +100,7 @@ def response(
         quote=quote,
         citation=citation,
         alternates=list(alternates),
+        continuation=continuation,
         trace=Trace(hits=hits, cutoff=0.5, question_chars=5),
     )
 
@@ -226,7 +229,15 @@ def test_squash_ignores_case_and_all_spaces() -> None:
 def test_an_answerable_question_passes_with_the_right_page_and_phrase() -> None:
     result = judge(question(), response(), stored_text=PLAIN)
     assert result.passed and result.reason == "ok" and result.cited_page == 11
-    assert result.hit_at_5 is True and result.quote_matches_stored is True
+    assert result.page_hit_at_5 is True and result.quote_matches_stored is True
+
+
+def test_candidate_recall_distinguishes_expected_page_from_matching_passage() -> None:
+    q = question()
+    resp = response(page=40, quote="Something else.", hit_pages=(40, 11))
+    result = judge(q, resp, candidate_texts={"h0": "Unrelated text.", "h1": "No rash here."})
+    assert result.page_hit_at_5 is True
+    assert result.passage_hit_at_5 is False
 
 
 def test_an_answerable_question_fails_for_each_reason() -> None:
@@ -253,10 +264,10 @@ def test_an_empty_key_phrase_is_judged_by_page_only() -> None:
     assert judge(question(must_contain=""), response()).passed
 
 
-def test_hit_at_5_is_true_when_an_expected_page_is_among_the_hits_even_if_top_1_is_wrong() -> None:
+def test_page_hit_at_5_is_true_when_expected_page_is_among_hits_even_if_top_1_is_wrong() -> None:
     result = judge(question(), response(page=40, hit_pages=(40, 11)))
-    assert not result.passed and result.hit_at_5 is True
-    assert judge(question(), response(page=40, hit_pages=(40, 41))).hit_at_5 is False
+    assert not result.passed and result.page_hit_at_5 is True
+    assert judge(question(), response(page=40, hit_pages=(40, 41))).page_hit_at_5 is False
 
 
 def test_a_refused_answerable_question_is_a_false_refusal() -> None:
@@ -445,7 +456,7 @@ def test_summarize_counts_everything(cfg, collection) -> None:
     assert summary.per_category["answerable"] == (2, 3)
     assert summary.per_category["unanswerable"] == (1, 1)
     assert (summary.top1_passed, summary.top1_total) == (2, 3)
-    assert summary.hit5 == 2 and summary.skipped == 1
+    assert summary.page_hit5 == 2 and summary.passage_hit5 == 2 and summary.skipped == 1
     assert (summary.blind_passed, summary.blind_total) == (1, 1)
     assert summary.false_answers == 0 and summary.rule_misses == 0
     assert summary.quotes_checked == summary.quotes_equal == 3
@@ -485,13 +496,27 @@ def test_format_results_has_one_row_per_question_and_the_reason_for_a_failure() 
 
 def test_format_summary_lists_every_measure() -> None:
     text = format_summary(
-        summarize([Result("a", "answerable", "answer", True, "ok", hit_at_5=True)]), "slice"
+        summarize(
+            [
+                Result(
+                    "a",
+                    "answerable",
+                    "answer",
+                    True,
+                    "ok",
+                    page_hit_at_5=True,
+                    passage_hit_at_5=True,
+                )
+            ]
+        ),
+        "slice",
     )
     for expected in (
         "scope: slice",
         "top-1 pass rate",
         "met",
-        "hit@5",
+        "expected-page@5",
+        "strict passage@5",
         "false answers",
         "false refusals",
         "not handled by their rule",
@@ -516,6 +541,24 @@ def test_the_right_passage_counts_when_it_is_the_best_answer_or_an_alternate() -
     wrong_best = response(page=40, quote="Something else.", alternates=(alt(11, PLAIN),))
     assert shown_right(q, wrong_best) and not judge(q, wrong_best).passed
     assert not shown_right(q, response(page=40, quote="Other.", alternates=(alt(41, "x"),)))
+
+
+def test_a_snippet_that_holds_the_key_counts_as_shown_but_not_as_top_1() -> None:
+    q = question()
+    cut = response(quote="Give the drug at", continuation="A red rash appears next.")
+    assert snippet_is_right(q, cut)
+    assert shown_right(q, cut)
+    assert not judge(q, cut).passed  # top-1 still reads the quote only
+
+
+def test_a_snippet_needs_the_expected_page_the_phrase_and_a_key() -> None:
+    q = question()
+    phrase = "A red rash appears next."
+    assert not snippet_is_right(q, response(page=40, continuation=phrase))  # wrong page
+    assert not snippet_is_right(q, response(continuation="Nothing useful."))  # no phrase
+    assert not snippet_is_right(q, response(continuation=None))  # no snippet
+    assert not snippet_is_right(question(must_contain=""), response(continuation=phrase))
+    assert not snippet_is_right(q, response(Status.NO_ANSWER, page=None, continuation=phrase))
 
 
 def test_nothing_is_shown_right_for_a_response_that_is_not_an_answer() -> None:
@@ -899,3 +942,84 @@ def test_format_compare_lists_the_failure_reasons() -> None:
 
     col = Column("model m", failures=3, failure_reasons={"timeout": 2, "extra_text": 1})
     assert "failed calls for model m: extra_text 1, timeout 2" in format_compare([col], 0, "slice")
+
+
+# --- the online reader --------------------------------------------------------------------
+
+
+class FakeReaderForEval:
+    """Answers from the first passage it is given, or fails when told to."""
+
+    def __init__(self, error=None) -> None:
+        self.error = error
+        self.questions: list[str] = []
+
+    def plan(self, question: str) -> list[str]:
+        self.questions.append(question)
+        return [question]
+
+    def read(self, question: str, passages):
+        from app.reader import Reading
+
+        if self.error:
+            raise self.error
+        return Reading("A written answer.", (passages[0].id,), "", "fake-model")
+
+
+def reader_scorer(question: str, texts) -> list[float]:
+    words = set(question.lower().split())
+    return [float(len(words & set(text.lower().split()))) for text in texts]
+
+
+def test_run_eval_with_a_reader_judges_the_first_cited_passage(cfg, collection) -> None:
+    fake = FakeReaderForEval()
+    results, _ = run_eval(question_set(), collection, cfg, None, reader_scorer, fake)
+    by_id = {r.id: r for r in results}
+    assert by_id["ans"].written and by_id["ans"].reader == "openrouter" and by_id["ans"].passed
+    assert by_id["ans"].quote_matches_stored  # the quote is the stored chunk it cited
+    assert by_id["refuse"].reader == "local" and by_id["urgent"].reader == "local"
+    assert "Does my patient have meningitis?" not in fake.questions  # rules run first
+
+
+def test_run_eval_pauses_after_each_question_only_with_a_reader(
+    cfg, collection, monkeypatch
+) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr(eval_module.time, "sleep", waits.append)
+    only = [q for q in question_set() if q.id in ("ans", "none")]
+    run_eval(only, collection, cfg, None, reader_scorer, FakeReaderForEval(), pause=2.5)
+    assert waits == [2.5, 2.5]
+    waits.clear()
+    run_eval(only, collection, cfg, None, reader_scorer, None, pause=2.5)
+    assert waits == []
+
+
+def test_summarize_counts_written_answers_fallbacks_and_withheld(cfg, collection) -> None:
+    from app.reader import ReaderError
+
+    ok, _ = run_eval(question_set(), collection, cfg, None, reader_scorer, FakeReaderForEval())
+    assert summarize(ok).reader_written >= 1
+    bad, _ = run_eval(
+        question_set(),
+        collection,
+        cfg,
+        None,
+        reader_scorer,
+        FakeReaderForEval(ReaderError("rate_limit")),
+    )
+    summary = summarize(bad)
+    assert summary.reader_written == 0 and summary.reader_fallbacks >= 1
+    text = format_summary(summary, "slice")
+    assert "online reader: 0 answers written" in text and "fell back" in text
+
+
+def test_format_summary_has_no_reader_line_without_a_reader(cfg, collection) -> None:
+    results, _ = run_eval(question_set(), collection, cfg)
+    assert "online reader" not in format_summary(summarize(results), "slice")
+
+
+def test_main_with_reader_needs_the_key(monkeypatch, cfg, fake_embedder, tmp_path, capsys) -> None:
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    good = write(tmp_path, [entry()])
+    code = run_main(monkeypatch, cfg, fake_embedder, "--questions", str(good), "--reader")
+    assert code == 2 and "OPENROUTER_API_KEY" in capsys.readouterr().out

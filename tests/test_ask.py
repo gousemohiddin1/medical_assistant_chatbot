@@ -15,11 +15,12 @@ from app.ask import (
     ask,
     continuation_snippet,
     log_trace,
+    may_hold_dose,
     notes_for,
     warnings_for,
 )
 from app.config import Settings, collection_name
-from app.extract import BOOK_TITLE, Placeholder
+from app.extract import BOOK_TITLE, Placeholder, contains_dose
 from app.keyword import hybrid_search
 from app.policy import (
     CONTINUES_NEXT,
@@ -31,6 +32,7 @@ from app.policy import (
     refusal_message,
 )
 from app.search import Hit
+from app.select import SelectorError
 
 PDF_HASH = "ef" * 32
 
@@ -322,6 +324,33 @@ def test_no_snippet_without_a_dose_or_without_the_neighbour_page() -> None:
     assert continuation_snippet(hit(text="Give 5 mg."), PAGES) is None
 
 
+def test_a_dose_cut_before_its_unit_still_gets_the_next_page() -> None:
+    # "dexamethasone 2 to" has no unit, so contains_dose is False; the page break took it.
+    cut = hit(text="corticosteroids (dexamethasone 2 to", continues_next=True, pdf_index=1)
+    assert not contains_dose(cut.text)
+    assert continuation_snippet(cut, PAGES) is not None
+    assert continuation_snippet(cut, PAGES).startswith("Continuation text on the next page")
+
+
+def test_a_cut_number_is_not_a_dose_unless_the_chunk_may_continue() -> None:
+    not_cut = hit(text="corticosteroids (dexamethasone 2 to", continues_next=False, pdf_index=1)
+    assert continuation_snippet(not_cut, PAGES) is None
+    words = hit(text="no number at the end of this one", continues_next=True, pdf_index=1)
+    assert continuation_snippet(words, PAGES) is None
+
+
+def test_may_hold_dose_covers_a_dose_and_a_dose_cut_before_its_unit() -> None:
+    assert may_hold_dose(hit(text="Give 5 mg daily."))
+    assert may_hold_dose(hit(text="dexamethasone 2 to", continues_next=True))
+    assert not may_hold_dose(hit(text="dexamethasone 2 to", continues_next=False))
+    assert not may_hold_dose(hit(text="no number here", continues_next=True))
+
+
+def test_a_dose_cut_before_its_unit_carries_the_dose_warning_and_the_continues_note() -> None:
+    cut = hit(text="corticosteroids (dexamethasone 2 to", continues_next=True)
+    assert warnings_for(cut) == ["dose", "continues_next"]
+
+
 def test_a_short_neighbour_page_is_returned_whole() -> None:
     edge = hit(text="Give 5 mg and", continues_next=True, pdf_index=0)
     assert (
@@ -429,6 +458,78 @@ def test_the_reranker_can_change_which_chunk_is_quoted(cfg, collection) -> None:
     assert response.trace.gate == "rerank" and response.trace.cutoff == cfg.rerank_cutoff
     assert [h.score for h in response.trace.hits][:2] == [4.0, 3.0]
     assert response.trace.hits[0].id == "nolabel"
+
+
+def test_query_rewriter_is_used_for_hybrid_search_and_traced(cfg, collection, monkeypatch) -> None:
+    cfg = dataclasses.replace(cfg, rare_chunks=-1)
+    original_search = ask_module.hybrid_search
+    searched = []
+
+    def observe_search(collection, question, top_k, also=None):
+        searched.append((question, also))
+        return original_search(collection, question, top_k, also)
+
+    monkeypatch.setattr(ask_module, "hybrid_search", observe_search)
+    rewritten = []
+
+    def rewrite(question):
+        rewritten.append(question)
+        return "amoxicillin dose oral"
+
+    response = ask(
+        "measles rash",
+        collection,
+        cfg,
+        PAGES,
+        lambda q, texts: [3.0] * len(texts),
+        query_rewriter=rewrite,
+    )
+
+    assert rewritten == ["measles rash"]
+    assert searched[0][0] == "measles rash" and "amoxicillin dose oral" in searched[0][1]
+    assert response.trace.query_rewrite == "used"
+    assert response.trace.rewrite_ms is not None
+
+
+def test_query_rewrite_failure_falls_back_to_original_search(cfg, collection) -> None:
+    cfg = dataclasses.replace(cfg, rare_chunks=-1)
+
+    def fail(question):
+        raise SelectorError("network")
+
+    response = ask(
+        "measles rash",
+        collection,
+        cfg,
+        PAGES,
+        lambda q, texts: [3.0] * len(texts),
+        query_rewriter=fail,
+    )
+
+    assert response.status == Status.ANSWER
+    assert response.trace.query_rewrite == "failed"
+    assert response.trace.query_rewrite_error == "network"
+
+
+def test_query_rewrite_is_withheld_for_patient_details(cfg, collection) -> None:
+    cfg = dataclasses.replace(cfg, rare_chunks=-1)
+    calls = []
+
+    def rewrite(question):
+        calls.append(question)
+        return "should not be called"
+
+    response = ask(
+        "What dose is used for a 45-year-old adult?",
+        collection,
+        cfg,
+        PAGES,
+        lambda q, texts: [3.0] * len(texts),
+        query_rewriter=rewrite,
+    )
+
+    assert calls == []
+    assert response.trace.query_rewrite == "withheld"
 
 
 def test_a_score_below_the_rerank_cutoff_is_no_answer_even_when_the_distance_is_small(

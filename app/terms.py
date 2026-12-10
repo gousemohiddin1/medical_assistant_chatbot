@@ -14,11 +14,15 @@ book is never checked, because the passage can answer without repeating it.
 
 import re
 from collections import Counter
+from collections.abc import Iterable
 
 import chromadb
 
 WORD = re.compile(r"[a-z]{5,}")  # words of 5 letters or more; shorter ones are never checked
 STEM_LENGTH = 5
+CONTRACTION = re.compile(r"\b[a-z]+n['\u2019]t\b")  # "doesn't" must not leave a fake word "doesn"
+# "generic (Brand)": how the online planner writes a drug's generic name next to its brand name.
+GENERIC_WITH_BRAND = re.compile(r"([A-Za-z][A-Za-z-]{4,})\s*\(\s*([A-Za-z][A-Za-z-]{4,})\s*\)")
 
 # The number of chunks each word stem appears in, kept per collection so the book is read once.
 _counts: dict[tuple[str, int], Counter[str]] = {}
@@ -44,6 +48,24 @@ def clear_counts() -> None:
     _counts.clear()
 
 
+def with_brands_of_found_generics(passage: str, queries: Iterable[str]) -> str:
+    """The passage text, plus each brand name whose generic name (as the planner wrote it) is in it.
+
+    The online planner turns "Does Eylea treat ...?" into "aflibercept (Eylea) ...". A brand name
+    the book never prints is then covered only when its generic name is in the passages the answer
+    used. If the generic is missing too, the book has nothing on that drug and the brand word stays
+    missing, so `missing_rare_words` still catches it.
+    """
+    have = stems(passage)
+    brands = [
+        brand
+        for query in queries
+        for generic, brand in GENERIC_WITH_BRAND.findall(query)
+        if generic.lower()[:STEM_LENGTH] in have
+    ]
+    return " ".join([passage, *brands])
+
+
 def missing_rare_words(
     question: str,
     passage: str,
@@ -61,7 +83,7 @@ def missing_rare_words(
     """
     have = stems(passage)
     missing = {}
-    for word in WORD.findall(question.lower()):
+    for word in WORD.findall(CONTRACTION.sub(" ", question.lower())):
         stem = word[:STEM_LENGTH]
         if stem not in have:
             missing[stem] = word

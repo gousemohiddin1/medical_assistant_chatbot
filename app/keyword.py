@@ -14,6 +14,7 @@ so there is nothing more to build on disk. It is written with numpy (no new libr
 import math
 import re
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import chromadb
@@ -158,13 +159,16 @@ def fuse(*ranked_lists: list[str]) -> list[str]:
 
 
 def hybrid_search(
-    collection: chromadb.Collection, question: str, top_k: int, also: str | None = None
+    collection: chromadb.Collection,
+    question: str,
+    top_k: int,
+    also: str | Sequence[str] | None = None,
 ) -> list[Hit]:
     """The `top_k` best chunks of the vector list and the keyword list merged.
 
-    `also` is a second wording of the question (the abbreviations spelled out). Each wording
-    gets its own vector list and keyword list, and all are merged, so a wrong expansion can only
-    add candidates, never push out what the question as typed found.
+    `also` contains alternate wordings (such as abbreviations spelled out). Each wording gets
+    its own vector list and keyword list, and all are merged; this can add candidates and change
+    the final top-k order under rank fusion.
 
     A chunk the vector search did not return has no real distance, so it carries
     UNKNOWN_DISTANCE; the re-ranker's score decides about it, never the distance.
@@ -172,7 +176,8 @@ def hybrid_search(
     index = keyword_index(collection)
     by_id: dict[str, Hit] = {}
     lists: list[list[str]] = []
-    for wording in dict.fromkeys([question, also] if also else [question]):
+    alternatives = [also] if isinstance(also, str) else list(also or [])
+    for wording in dict.fromkeys([question, *alternatives]):
         vector_hits = search(collection, wording, LIST_DEPTH)
         by_id.update({hit.id: by_id.get(hit.id, hit) for hit in vector_hits})
         lists.append([hit.id for hit in vector_hits])

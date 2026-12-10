@@ -57,6 +57,8 @@ DOSE = re.compile(
     rf"(?<![\w.]){NUMBER}\s?{DOSE_UNIT}(?![A-Za-z/])"
     rf"|(?<![\w.]){NUMBER} ?% (?:\w+ ){{0,2}}{PRODUCT_WORD}\b"
 )
+# A number, or a range that has only its first number, at the very end of a chunk.
+OPEN_NUMBER_END = re.compile(rf"(?<![\w.]){NUMBER}(?:\s?(?:to|-|–))?\s*$")
 # "p. 375" or "pp. 375": the print book's page numbers, which are not this PDF's pages.
 PRINT_REFERENCE = re.compile(r"\b[Pp]p?\. ?\d{1,4}\b")
 
@@ -275,6 +277,16 @@ def find_placeholders(text: str) -> list[Placeholder]:
 def contains_dose(text: str) -> bool:
     """True when the text holds a number with a drug unit (the frozen spike pattern)."""
     return bool(DOSE.search(text))
+
+
+def ends_in_open_number(text: str) -> bool:
+    """True when the text ends on a number that has no unit yet: "dexamethasone 2 to".
+
+    A dose cut by a page break loses its unit (and often the upper end of its range) to the next
+    page, so `contains_dose` cannot see it in the chunk. Only meaningful for a chunk that may
+    continue on the next page.
+    """
+    return bool(OPEN_NUMBER_END.search(text))
 
 
 def has_print_references(text: str) -> bool:

@@ -18,9 +18,10 @@ from pydantic import BaseModel, StringConstraints
 from app.ask import AskResponse, ask
 from app.config import Settings, cache_path, load_settings, pdf_sha256
 from app.extract import load_cache
+from app.reader import AnswerReader, load_reader
 from app.rerank import Scorer, load_reranker
 from app.search import open_collection
-from app.select import Selector, load_selector
+from app.select import Selector, load_query_rewriter, load_selector
 
 
 class Health(BaseModel):
@@ -30,6 +31,8 @@ class Health(BaseModel):
     scope: str
     reranker: bool = False  # True when the local re-ranker model is loaded
     selector: str = "local"  # "llm" when the optional model selector is switched on
+    query_rewrite: bool = False
+    reader: str = "local"  # "openrouter" when the optional online reader is switched on
 
 
 def open_index(
@@ -57,6 +60,8 @@ def create_app(
     embedding_function: chromadb.EmbeddingFunction | None = None,
     reranker_loader: Callable[[Settings], Scorer | None] | None = None,
     selector_loader: Callable[[Settings], Selector | None] | None = None,
+    query_rewriter_loader: Callable[[Settings], Callable[[str], str] | None] | None = None,
+    reader_loader: Callable[[Settings], AnswerReader | None] | None = None,
 ) -> FastAPI:
     """Build the API. Tests pass their own settings and a fake embedder.
 
@@ -81,6 +86,10 @@ def create_app(
         application.state.collection, application.state.raw_pages = open_index(settings, embedder)
         application.state.reranker = reranker_loader(settings) if reranker_loader else None
         application.state.selector = selector_loader(settings) if selector_loader else None
+        application.state.query_rewriter = (
+            query_rewriter_loader(settings) if query_rewriter_loader else None
+        )
+        application.state.reader = reader_loader(settings) if reader_loader else None
         yield
 
     api = FastAPI(title="Clinic Reference Assistant", lifespan=lifespan)
@@ -95,6 +104,8 @@ def create_app(
             state.raw_pages,
             state.reranker,
             state.selector,
+            state.query_rewriter,
+            state.reader,
         )
 
     @api.get("/health", response_model=Health)
@@ -108,9 +119,16 @@ def create_app(
             scope=state.settings.scope,
             reranker=state.reranker is not None,
             selector="llm" if state.selector is not None else "local",
+            query_rewrite=state.query_rewriter is not None,
+            reader="openrouter" if state.reader is not None else "local",
         )
 
     return api
 
 
-app = create_app(reranker_loader=load_reranker, selector_loader=load_selector)
+app = create_app(
+    reranker_loader=load_reranker,
+    selector_loader=load_selector,
+    query_rewriter_loader=load_query_rewriter,
+    reader_loader=load_reader,
+)

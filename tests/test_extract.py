@@ -14,6 +14,7 @@ from app.extract import (
     build_word_lists,
     clean_text,
     contains_dose,
+    ends_in_open_number,
     find_placeholders,
     has_page_labels,
     has_print_references,
@@ -291,6 +292,34 @@ def test_contains_dose_matches_doses(text: str) -> None:
 )
 def test_contains_dose_ignores_measurements(text: str) -> None:
     assert not contains_dose(f"Noted {text} today.")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "appetite stimulants such as oral corticosteroids (dexamethasone 2 to",
+        "give prednisone 10",
+        "give 2 to 4",
+        "range of 5 -",
+        "dose is 0.5 ",
+    ],
+)
+def test_ends_in_open_number_finds_a_dose_cut_before_its_unit(text: str) -> None:
+    assert ends_in_open_number(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Give 5 mg.",
+        "Give 5 mg and",
+        "the drug is given to",
+        "see Table 194-4 for more",
+        "",
+    ],
+)
+def test_ends_in_open_number_ignores_text_that_does_not_end_on_a_number(text: str) -> None:
+    assert not ends_in_open_number(text)
 
 
 def test_has_print_references() -> None:

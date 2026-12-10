@@ -23,7 +23,7 @@ def record(**changes) -> dict:
         "rule_name": None,
         "gate": "rerank",
         "selector": "local",
-        "timing_ms": {"total": 50.0, "search": 30.0, "rerank": 15.0},
+        "timing_ms": {"total": 50.0, "search": 30.0, "rewrite": 2.0, "rerank": 15.0},
     }
     base.update(changes)
     return base
@@ -88,6 +88,7 @@ def test_summarize_collects_timings_per_stage_and_skips_missing_ones() -> None:
     summary = summarize([record(), record(timing_ms={"total": 2.0}), record(timing_ms=None)])
     assert summary.timings["total"] == [50.0, 2.0]
     assert summary.timings["search"] == [30.0] and summary.timings["select"] == []
+    assert summary.timings["rewrite"] == [2.0]
 
 
 def test_summarize_ignores_a_bad_timing_value() -> None:

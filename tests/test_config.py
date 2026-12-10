@@ -41,9 +41,20 @@ def test_settings_are_frozen(settings: Settings) -> None:
 
 def test_load_settings_reads_the_environment() -> None:
     result = load_settings(
-        {"CLINIC_SCOPE": "full", "CLINIC_DEBUG": "1", "CLINIC_API_URL": "http://x:9"}
+        {
+            "CLINIC_SCOPE": "full",
+            "CLINIC_DEBUG": "1",
+            "CLINIC_API_URL": "http://x:9",
+            "CLINIC_QUERY_REWRITE": "1",
+        }
     )
     assert (result.scope, result.debug, result.api_url) == ("full", True, "http://x:9")
+    assert result.query_rewrite is True
+
+
+def test_query_rewriting_is_opt_in() -> None:
+    assert load_settings({}).query_rewrite is False
+    assert load_settings({"CLINIC_QUERY_REWRITE": "true"}).query_rewrite is False
 
 
 def test_load_settings_defaults_when_variables_are_missing_or_empty() -> None:

@@ -416,3 +416,132 @@ def test_the_online_model_notice_shows_only_when_the_model_is_on() -> None:
     assert ui.online_model_notice({"selector": "local"}) is None
     assert ui.online_model_notice({}) is None
     assert ui.online_model_notice(None) is None
+
+
+def test_the_query_rewrite_notice_discloses_the_extra_question_request() -> None:
+    notice = ui.online_model_notice({"selector": "local", "query_rewrite": True})
+    assert notice is not None and "question is also sent" in notice and "OpenRouter" in notice
+
+
+# --- the online reader ------------------------------------------------------------------
+
+READER_TRACE = {
+    **TRACE,
+    "gate": "reader",
+    "reader": "openrouter",
+    "reader_error": None,
+    "reader_queries": 2,
+    "reader_pool": 9,
+    "reader_cited": 2,
+    "llm_model": "google/gemini-3.1-flash-lite",
+    "plan_ms": 800.0,
+    "read_ms": 1500.0,
+    "total_ms": 2400.0,
+    "hits": [{"id": "c1", "distance": 0.3, "page_label": "5", "pdf_page": 15, "score": 3.2}],
+}
+
+
+def written(**changes) -> dict:
+    fields = {"answer": "Give 5 mg daily <b>with food</b>.", "answer_gaps": None}
+    fields.update(changes)
+    return answer(trace=READER_TRACE, **fields)
+
+
+def test_the_reader_notice_names_openrouter_the_passages_and_the_limits_of_the_promise() -> None:
+    notice = ui.online_model_notice({"selector": "local", "reader": "openrouter"})
+    assert notice == ui.READER_NOTICE
+    for phrase in ("OpenRouter", "12 passages", "patient details", "not a guarantee"):
+        assert phrase in notice
+    assert ui.online_model_notice({"selector": "local", "reader": "local"}) is None
+
+
+def test_the_notices_stack_when_several_online_features_are_on() -> None:
+    both = ui.online_model_notice({"selector": "llm", "reader": "openrouter"})
+    assert ui.ONLINE_MODEL_NOTICE in both and ui.READER_NOTICE in both
+
+
+def test_the_heading_under_a_written_answer_says_the_passages_were_used() -> None:
+    assert (
+        ui.alternates_heading(2, used_by_answer=True)
+        == "Also used for this answer: 2 more passages"
+    )
+    assert ui.alternates_heading(1, used_by_answer=True).endswith("1 more passage")
+    assert "lower in the ranking" in ui.alternates_heading(2)
+
+
+def test_why_summary_describes_the_reader_in_each_state() -> None:
+    lines = ui.why_summary(written())
+    assert any(
+        "written by google/gemini-3.1-flash-lite from 9 passages (2 used)" in x for x in lines
+    )
+    assert any("online reader decides" in x for x in lines)
+    assert any("plan 800" in x and "read 1500" in x for x in lines)
+    states = {
+        "no_answer": "found no answer in 9 passages",
+        "withheld": "not sent to the online reader",
+        "failed": "online reader failed (rate_limit)",
+        "unverified": "held a number that its source passages do not",
+    }
+    for state, phrase in states.items():
+        trace = {**READER_TRACE, "reader": state, "reader_error": "rate_limit"}
+        assert any(phrase in x for x in ui.why_summary(other("answer", trace=trace))), state
+    plan_failed = {**READER_TRACE, "reader_error": "plan_timeout"}
+    assert any(
+        "planner failed (timeout)" in x for x in ui.why_summary(other("answer", trace=plan_failed))
+    )
+    assert ui.reader_lines(TRACE) == []  # the reader was not used
+
+
+def test_trace_rows_show_scores_under_the_reader_gate() -> None:
+    row = ui.trace_rows(READER_TRACE)[0]
+    assert row["score"] == 3.2 and row["within cutoff"] is True
+
+
+def test_a_written_answer_is_shown_escaped_above_its_sources(monkeypatch) -> None:
+    fake_api(monkeypatch, {**READY, "reader": "openrouter"}, written())
+    at = ask(page(), "What is the dose?")
+    assert not at.exception
+    html_blocks = [e.value for e in at.get("html")]
+    assert any("Give 5 mg daily &lt;b&gt;with food&lt;/b&gt;." in b for b in html_blocks)
+    assert not any("<b>with food</b>" in b for b in html_blocks)  # nothing in it is read as markup
+    assert ui.WRITTEN_BY_MODEL in texts(at.caption)
+    assert "**Source passages from the book**" in texts(at.markdown)
+    assert "**From Test Book, eBook p. 5 (PDF 15):**" in texts(at.markdown)
+    assert ui.READER_NOTICE in texts(at.warning)
+    assert at.caption[-1].value == ui.NOT_MEDICAL_ADVICE
+
+
+def test_what_the_book_does_not_cover_is_shown(monkeypatch) -> None:
+    fake_api(monkeypatch, READY, written(answer_gaps="the dose for children"))
+    at = ask(page(), "What is the dose?")
+    assert ui.GAPS_LABEL + "the dose for children" in texts(at.info)
+
+
+def test_extra_sources_are_headed_as_used_by_the_answer(monkeypatch) -> None:
+    fake_api(monkeypatch, READY, written(alternates=[PASSAGE]))
+    at = ask(page(), "What is the dose?")
+    assert f"**{ui.alternates_heading(1, used_by_answer=True)}**" in texts(at.markdown)
+    assert "A note for the second passage." in texts(at.warning)
+
+
+def test_a_plain_answer_has_no_written_block(monkeypatch) -> None:
+    fake_api(monkeypatch, READY, answer())
+    at = ask(page(), "What is the dose?")
+    assert ui.WRITTEN_BY_MODEL not in texts(at.caption)
+    assert "**Source passages from the book**" not in texts(at.markdown)
+
+
+def test_a_failed_reader_says_the_stored_quote_is_shown(monkeypatch) -> None:
+    failed = {**READER_TRACE, "reader": "failed", "reader_error": "rate_limit"}
+    fake_api(monkeypatch, READY, answer(trace=failed))
+    at = ask(page(), "What is the dose?")
+    assert "The online reader could not be used, so this is the stored-quote result." in texts(
+        at.caption
+    )
+
+
+def test_a_reader_no_answer_shows_the_info_box(monkeypatch) -> None:
+    trace = {**READER_TRACE, "reader": "no_answer", "hits": []}
+    fake_api(monkeypatch, READY, other("no_answer", "I could not find that.", trace=trace))
+    at = ask(page(), "Something else")
+    assert "I could not find that." in texts(at.info)

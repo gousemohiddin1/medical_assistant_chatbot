@@ -74,9 +74,22 @@ def notice_lines(response: dict) -> list[str]:
     return [response["message"]] if response.get("message") else []
 
 
-def alternates_heading(count: int) -> str:
-    """The heading above the extra passages: "Also found: 1 more passage" or "2 more passages"."""
-    return f"Also found: {count} more passage{'' if count == 1 else 's'} (lower in the ranking)"
+def alternates_heading(count: int, used_by_answer: bool = False) -> str:
+    """The heading above the extra passages: "Also found: 1 more passage" or "2 more passages".
+
+    Under a written answer they are not lower-ranked finds but more of the passages it used.
+    """
+    plural = "" if count == 1 else "s"
+    if used_by_answer:
+        return f"Also used for this answer: {count} more passage{plural}"
+    return f"Also found: {count} more passage{plural} (lower in the ranking)"
+
+
+WRITTEN_BY_MODEL = (
+    "Written by an online model from the book passages shown below it. Check it against the "
+    "quote and its page."
+)
+GAPS_LABEL = "The book passages do not cover: "
 
 
 ONLINE_MODEL_NOTICE = (
@@ -84,18 +97,38 @@ ONLINE_MODEL_NOTICE = (
     "OpenRouter so a model can pick the best one. Never type patient details. The quote shown "
     "is still the book's own text."
 )
+QUERY_REWRITE_NOTICE = (
+    "Online query rewrite on: each eligible question is also sent to OpenRouter alone to create "
+    "an alternate search wording. Patient-detail questions are withheld."
+)
+
+
+READER_NOTICE = (
+    "Online reader on: each question is sent to OpenRouter (to a Gemini model) to plan the "
+    "search, and then again with up to 12 passages from the book so a model can write the "
+    "answer. Never type patient details; a question that looks like it holds a person's details "
+    "is not sent. The request asks for providers that do not keep or train on what is sent; "
+    "that is a request to OpenRouter, not a guarantee."
+)
 
 
 def online_model_notice(health: dict | None) -> str | None:
     """The warning to show while the optional online model is switched on, else None."""
-    if health and health.get("selector") == "llm":
-        return ONLINE_MODEL_NOTICE
-    return None
+    if not health:
+        return None
+    notices = []
+    if health.get("selector") == "llm":
+        notices.append(ONLINE_MODEL_NOTICE)
+    if health.get("query_rewrite"):
+        notices.append(QUERY_REWRITE_NOTICE)
+    if health.get("reader") == "openrouter":
+        notices.append(READER_NOTICE)
+    return "\n\n".join(notices) or None
 
 
 def trace_rows(trace: dict) -> list[dict]:
     """One row per hit for the "Why" table."""
-    reranked = trace.get("gate") == "rerank"
+    reranked = trace.get("gate") in ("rerank", "reader")  # both carry re-ranker scores
     rows = []
     for hit in trace["hits"]:
         row = {
@@ -112,13 +145,54 @@ def trace_rows(trace: dict) -> list[dict]:
     return rows
 
 
+def reader_lines(trace: dict) -> list[str]:
+    """What the online reader did, in plain words ("local" means it was not used)."""
+    state, error = trace.get("reader", "local"), trace.get("reader_error")
+    lines = []
+    if error and error.startswith("plan_"):
+        lines.append(f"The search planner failed ({error[5:]}); the plain question was searched.")
+    if state == "openrouter":
+        lines.append(
+            f"Answer written by {trace.get('llm_model')} from {trace.get('reader_pool')} passages "
+            f"({trace.get('reader_cited')} used), after {trace.get('reader_queries')} search "
+            "queries (the question included)."
+        )
+    elif state == "no_answer":
+        lines.append(
+            f"The online reader found no answer in {trace.get('reader_pool')} passages, so none "
+            "is shown."
+        )
+    elif state == "withheld":
+        lines.append(
+            "The question looked like it held a person's details, so it was not sent to the "
+            "online reader; this result comes from retrieval only."
+        )
+    elif state == "failed":
+        lines.append(f"The online reader failed ({error}); this result comes from retrieval only.")
+    elif state == "unverified" and error == "term_not_in_sources":
+        lines.append(
+            "The written answer was dropped because a rare word of the question (for example a "
+            "drug name) is not in the passages it used; the local answer is shown instead."
+        )
+    elif state == "unverified":
+        lines.append(
+            "The written answer was dropped because it held a number that its source passages do "
+            "not; the stored quote is shown instead."
+        )
+    return lines
+
+
 def why_summary(response: dict) -> list[str]:
     """Plain lines for the "Why" panel, apart from the hits table."""
     trace = response["trace"]
     lines = [f"Result: {response['status']}"]
     if trace.get("rule_name"):
         lines.append(f"Rule that fired: {trace['rule_name']} ({trace.get('reason_code')})")
-    if trace.get("gate") == "rerank":
+    if trace.get("gate") == "reader":
+        lines.append(
+            "Gate: the online reader decides (the re-ranker scores below are for comparison)"
+        )
+    elif trace.get("gate") == "rerank":
         lines.append("Gate: re-ranker score (an answer needs a score at or above the cutoff)")
     else:
         lines.append("Gate: cosine distance (an answer needs a distance at or below the cutoff)")
@@ -127,6 +201,13 @@ def why_summary(response: dict) -> list[str]:
             f"Chosen by the model {trace.get('llm_model')}: {trace.get('chosen_id')} "
             "(the model decides alone; the gate below is for comparison)"
         )
+    lines.extend(reader_lines(trace))
+    rewrite = trace.get("query_rewrite", "disabled")
+    if rewrite != "disabled":
+        detail = f"Query rewrite: {rewrite}"
+        if trace.get("query_rewrite_error"):
+            detail += f" ({trace['query_rewrite_error']})"
+        lines.append(detail)
     elif trace.get("selector") == "withheld":
         lines.append(
             "The question looked like it held a person's details, so it was not sent to the "
@@ -145,8 +226,11 @@ def why_summary(response: dict) -> list[str]:
             f"{label} {trace[key]:.0f}"
             for label, key in (
                 ("search", "search_ms"),
+                ("rewrite", "rewrite_ms"),
                 ("re-rank", "rerank_ms"),
                 ("model", "select_ms"),
+                ("plan", "plan_ms"),
+                ("read", "read_ms"),
             )
             if trace.get(key) is not None
         )
@@ -186,6 +270,20 @@ def quote_block(text: str) -> None:
     st.html(f"<blockquote>{html.escape(text)}</blockquote>")
 
 
+def answer_block(text: str) -> None:
+    """The written answer, escaped so that nothing in it is read as markup."""
+    st.html(f"<p><strong>{html.escape(text)}</strong></p>")
+
+
+def show_written_answer(response: dict) -> None:
+    """The reader's answer above its sources, with what the book does not cover."""
+    with st.container(border=True):
+        answer_block(response["answer"])
+        st.caption(WRITTEN_BY_MODEL)
+        if response.get("answer_gaps"):
+            st.info(GAPS_LABEL + response["answer_gaps"])
+
+
 def show_answer(response: dict) -> None:
     with st.container(border=True):
         st.markdown(f"**{response['framing']}**")
@@ -210,7 +308,7 @@ def show_alternates(response: dict) -> None:
     passages = response.get("alternates") or []
     if not passages:
         return
-    st.markdown(f"**{alternates_heading(len(passages))}**")
+    st.markdown(f"**{alternates_heading(len(passages), bool(response.get('answer')))}**")
     for passage in passages:
         with st.container(border=True):
             quote_block(passage["quote"])
@@ -229,6 +327,9 @@ def show_response(response: dict) -> None:
     """One box type per status, then the "Why" panel."""
     kind = box_kind(response["status"])
     if response["status"] == "answer":
+        if response.get("answer"):
+            show_written_answer(response)
+            st.markdown("**Source passages from the book**")
         show_answer(response)
         show_alternates(response)
     else:
@@ -236,6 +337,8 @@ def show_response(response: dict) -> None:
             getattr(st, kind)(line)
     if response["trace"].get("selector") == "llm_failed":
         st.caption("The model could not be reached, so this is the retrieval-only result.")
+    if response["trace"].get("reader") in ("failed", "unverified"):
+        st.caption("The online reader could not be used, so this is the stored-quote result.")
     with st.expander("Why this result"):
         for line in why_summary(response):
             st.write(line)
