@@ -28,6 +28,7 @@ from app.policy import (
     CONTINUES_NEXT,
     CONTINUES_PREV,
     DOSE_WARNING,
+    NAME_NOTE,
     NO_ANSWER,
     OK,
     PLACEHOLDER_DOSE_NOTE,
@@ -47,7 +48,12 @@ from app.reader import Passage as ReaderPassage
 from app.rerank import Scorer, rerank
 from app.search import Hit, search, within_cutoff, within_score
 from app.select import NONE_ID, Selector, SelectorError
-from app.terms import chunk_counts, missing_rare_words, with_brands_of_found_generics
+from app.terms import (
+    book_names_for,
+    chunk_counts,
+    missing_rare_words,
+    with_brands_of_found_generics,
+)
 
 SNIPPET_CHARS = 300
 
@@ -144,6 +150,9 @@ class AskResponse(BaseModel):
     citation: Citation | None = None
     warnings: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)  # ready-to-show text for each warning
+    name_notes: list[str] = Field(
+        default_factory=list
+    )  # written answers: "you asked X, the book says Y"
     continuation: str | None = None
     placeholders: list[PlaceholderInfo] = Field(default_factory=list)
     alternates: list[Passage] = Field(default_factory=list)  # answer only: the next-best passages
@@ -480,12 +489,17 @@ def read_answer(
         extra.pop("raw_page_text")
         others.append(Passage(**extra))
     trace.reader, trace.reader_cited = "openrouter", len(cited)
+    name_notes = [
+        NAME_NOTE.format(asked=asked, book=book)
+        for asked, book in book_names_for(question, queries, " ".join(hit.text for hit in cited))
+    ]
     return AskResponse(
         status=Status.ANSWER,
         request_id=request_id,
         trace=trace,
         answer=reading.answer,
         answer_gaps=reading.not_covered or None,
+        name_notes=name_notes,
         alternates=others,
         **fields,
     )

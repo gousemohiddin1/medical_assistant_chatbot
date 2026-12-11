@@ -511,17 +511,99 @@ def test_a_written_answer_is_shown_escaped_above_its_sources(monkeypatch) -> Non
     assert at.caption[-1].value == ui.NOT_MEDICAL_ADVICE
 
 
+def test_a_brand_name_note_is_shown_under_the_written_answer(monkeypatch) -> None:
+    note = "You asked about Zyvox; the book calls it linezolid."
+    fake_api(monkeypatch, READY, written(name_notes=[note]))
+    at = ask(page(), "What is the Zyvox dose?")
+    assert note in texts(at.caption)
+    captions = texts(at.caption)
+    assert captions.index(note) < captions.index(ui.WRITTEN_BY_MODEL)
+
+
+def test_no_name_note_is_shown_when_there_is_none(monkeypatch) -> None:
+    fake_api(monkeypatch, READY, written())
+    at = ask(page(), "What is the dose?")
+    assert not any("You asked about" in c for c in texts(at.caption))
+
+
 def test_what_the_book_does_not_cover_is_shown(monkeypatch) -> None:
     fake_api(monkeypatch, READY, written(answer_gaps="the dose for children"))
     at = ask(page(), "What is the dose?")
     assert ui.GAPS_LABEL + "the dose for children" in texts(at.info)
 
 
+def chunk(pdf_page: int, quote: str, **changes) -> dict:
+    """A source passage on the given page (the label is the page minus 10, as in the real book)."""
+    citation = {"doc_name": "Test Book", "page_label": str(pdf_page - 10), "pdf_page": pdf_page}
+    return {**PASSAGE, "quote": quote, "citation": citation, "continuation": None, **changes}
+
+
 def test_extra_sources_are_headed_as_used_by_the_answer(monkeypatch) -> None:
     fake_api(monkeypatch, READY, written(alternates=[PASSAGE]))
     at = ask(page(), "What is the dose?")
-    assert f"**{ui.alternates_heading(1, used_by_answer=True)}**" in texts(at.markdown)
+    assert (
+        ui.extra_sources_label([PASSAGE]) == "Also used for this answer: 1 more passage (on 1 page)"
+    )
+    assert [e.label for e in at.expander if e.label.startswith("Also used")] == [
+        ui.extra_sources_label([PASSAGE])
+    ]
     assert "A note for the second passage." in texts(at.warning)
+
+
+def test_the_label_counts_passages_and_pages() -> None:
+    passages = [chunk(448, "a"), chunk(446, "b"), chunk(448, "c"), chunk(450, "d")]
+    assert (
+        ui.extra_sources_label(passages)
+        == "Also used for this answer: 4 more passages (on 3 pages)"
+    )
+
+
+def test_passages_are_grouped_by_page_in_page_order_keeping_each_pages_order() -> None:
+    passages = [
+        chunk(448, "first-448"),
+        chunk(446, "only-446"),
+        chunk(448, "second-448"),
+        chunk(450, "x"),
+    ]
+    groups = ui.pages_in_order(passages)
+    assert [c["pdf_page"] for c, _ in groups] == [446, 448, 450]
+    assert [p["quote"] for p in groups[1][1]] == ["first-448", "second-448"]
+    assert sum(len(g) for _, g in groups) == len(passages)  # nothing is dropped
+
+
+def test_the_extra_sources_are_folded_one_heading_per_page_in_page_order(monkeypatch) -> None:
+    extras = [chunk(448, "first-448"), chunk(446, "only-446"), chunk(448, "second-448")]
+    fake_api(monkeypatch, READY, written(alternates=extras))
+    at = ask(page(), "What is the dose?")
+    box = next(e for e in at.expander if e.label.startswith("Also used"))
+    assert box.proto.expanded is False  # folded until opened
+    headings = [m for m in texts(at.markdown) if m.startswith("**Test Book, eBook p.")]
+    assert headings == [
+        "**Test Book, eBook p. 436 (PDF 446)**",
+        "**Test Book, eBook p. 438 (PDF 448)**",
+    ]
+    quotes = [h for h in texts(at.get("html")) if "-446" in h or "-448" in h]
+    assert [h.removeprefix("<blockquote>").removesuffix("</blockquote>") for h in quotes] == [
+        "only-446",
+        "first-448",
+        "second-448",
+    ]
+
+
+def test_the_same_note_is_shown_once_per_page(monkeypatch) -> None:
+    same = {"notes": ["Check the book at eBook p. 438 (PDF 448)."]}
+    extras = [chunk(448, "one", **same), chunk(448, "two", **same), chunk(446, "three", **same)]
+    fake_api(monkeypatch, READY, written(alternates=extras))
+    at = ask(page(), "What is the dose?")
+    shown = [w for w in texts(at.warning) if w == same["notes"][0]]
+    assert len(shown) == 2  # once for page 446 and once for page 448, not three times
+
+
+def test_without_a_written_answer_the_other_finds_are_not_folded(monkeypatch) -> None:
+    fake_api(monkeypatch, READY, answer(alternates=[PASSAGE]))
+    at = ask(page(), "What is the dose?")
+    assert f"**{ui.alternates_heading(1)}**" in texts(at.markdown)
+    assert not any(e.label.startswith("Also used") for e in at.expander)
 
 
 def test_a_plain_answer_has_no_written_block(monkeypatch) -> None:

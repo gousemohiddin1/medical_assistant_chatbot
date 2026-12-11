@@ -66,6 +66,31 @@ def with_brands_of_found_generics(passage: str, queries: Iterable[str]) -> str:
     return " ".join([passage, *brands])
 
 
+MAX_NAME_NOTES = 3
+
+
+def book_names_for(question: str, queries: Iterable[str], passage: str) -> list[tuple[str, str]]:
+    """(name asked, name the book uses) for a brand name the question used and the passage does not.
+
+    The planner writes "linezolid (Zyvox)". The pair is returned only when both halves can be
+    checked, so nothing the model invented can reach the screen: the brand word is in the
+    question as typed, the brand word is not in the passage, and the generic word is in it.
+    """
+    asked = question.lower()
+    text = passage.lower()
+    pairs: dict[str, tuple[str, str]] = {}
+    for query in queries:
+        for generic, brand in GENERIC_WITH_BRAND.findall(query):
+            key = brand.lower()
+            if key in pairs or not re.search(rf"\b{re.escape(key)}\b", asked):
+                continue
+            if re.search(rf"\b{re.escape(key)}\b", text):
+                continue  # the book prints the name itself: nothing to explain
+            if re.search(rf"\b{re.escape(generic.lower())}\b", text):
+                pairs[key] = (brand, generic)
+    return list(pairs.values())[:MAX_NAME_NOTES]
+
+
 def missing_rare_words(
     question: str,
     passage: str,

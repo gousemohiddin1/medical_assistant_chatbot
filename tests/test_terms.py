@@ -77,3 +77,50 @@ def test_a_contraction_does_not_leave_a_fake_rare_word() -> None:
     assert missing_rare_words("what if a seizure doesn't stop", "seizure stop", counts, 3) == []
     assert missing_rare_words("a fever that isn't treated", "fever treated", counts, 3) == []
     assert missing_rare_words("eylea", "unrelated text", counts, 3) == ["eylea"]
+
+
+def test_a_brand_name_the_question_used_is_paired_with_the_generic_the_book_prints() -> None:
+    from app.terms import book_names_for
+
+    pairs = book_names_for(
+        "What's the Zyvox dose for MRSA pneumonia?",
+        ["What's the Zyvox dose for MRSA pneumonia?", "linezolid (Zyvox) dosage for MRSA"],
+        "Linezolid 600 mg IV q 12 h may be used for some pulmonary infections.",
+    )
+    assert pairs == [("Zyvox", "linezolid")]
+
+
+def test_no_pair_when_the_book_prints_the_brand_name_itself() -> None:
+    from app.terms import book_names_for
+
+    text = "Linezolid (Zyvox) 600 mg IV q 12 h."
+    assert book_names_for("Zyvox dose?", ["linezolid (Zyvox) dose"], text) == []
+
+
+def test_no_pair_when_the_generic_is_not_in_the_passage() -> None:
+    from app.terms import book_names_for
+
+    text = "Anti-VEGF drugs treat wet macular degeneration."
+    assert book_names_for("Does Eylea work?", ["aflibercept (Eylea) for AMD"], text) == []
+
+
+def test_no_pair_when_the_brand_was_not_in_the_question() -> None:
+    from app.terms import book_names_for
+
+    # the planner added a brand the person never typed: it must not reach the screen
+    assert book_names_for("linezolid dose?", ["linezolid (Zyvox) dose"], "Linezolid 600 mg.") == []
+
+
+def test_pairs_are_limited_and_not_repeated() -> None:
+    from app.terms import book_names_for
+
+    queries = [
+        "alphadrug (Aaaaa) x",
+        "alphadrug (Aaaaa) y",
+        "bravodrug (Bbbbb)",
+        "charliedrug (Ccccc)",
+        "deltadrug (Ddddd)",
+    ]
+    asked = "Aaaaa Bbbbb Ccccc Ddddd?"
+    text = "alphadrug bravodrug charliedrug deltadrug"
+    assert [b for b, _ in book_names_for(asked, queries, text)] == ["Aaaaa", "Bbbbb", "Ccccc"]

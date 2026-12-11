@@ -257,6 +257,7 @@ PRINT_REFERENCES_NOTE = (
     "match this PDF's pages."
 )
 DOSE_WARNING = "Quoted from the book. Verify against current labeling."
+NAME_NOTE = "You asked about {asked}; the book calls it {book}."
 CONTINUES_NEXT = "This passage may continue on the next page. Check the book at {where}."
 CONTINUES_PREV = "This passage may continue from the previous page. Check the book at {where}."
 

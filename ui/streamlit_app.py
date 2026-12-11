@@ -85,6 +85,24 @@ def alternates_heading(count: int, used_by_answer: bool = False) -> str:
     return f"Also found: {count} more passage{plural} (lower in the ranking)"
 
 
+def extra_sources_label(passages: list[dict]) -> str:
+    """The label of the folded box under a written answer: how many passages, on how many pages."""
+    pages = len({p["citation"]["pdf_page"] for p in passages})
+    plural = "" if pages == 1 else "s"
+    return f"{alternates_heading(len(passages), used_by_answer=True)} (on {pages} page{plural})"
+
+
+def pages_in_order(passages: list[dict]) -> list[tuple[dict, list[dict]]]:
+    """The passages grouped by page, in page order: [(citation, [passage, ...]), ...].
+
+    Within a page the passages keep the order they came in. Every passage is kept as stored.
+    """
+    groups: dict[int, list[dict]] = {}
+    for passage in sorted(passages, key=lambda p: p["citation"]["pdf_page"]):  # a stable sort
+        groups.setdefault(passage["citation"]["pdf_page"], []).append(passage)
+    return [(group[0]["citation"], group) for group in groups.values()]
+
+
 WRITTEN_BY_MODEL = (
     "Written by an online model from the book passages shown below it. Check it against the "
     "quote and its page."
@@ -279,6 +297,8 @@ def show_written_answer(response: dict) -> None:
     """The reader's answer above its sources, with what the book does not cover."""
     with st.container(border=True):
         answer_block(response["answer"])
+        for note in response.get("name_notes", []):
+            st.caption(note)  # "You asked about Zyvox; the book calls it linezolid."
         st.caption(WRITTEN_BY_MODEL)
         if response.get("answer_gaps"):
             st.info(GAPS_LABEL + response["answer_gaps"])
@@ -308,7 +328,10 @@ def show_alternates(response: dict) -> None:
     passages = response.get("alternates") or []
     if not passages:
         return
-    st.markdown(f"**{alternates_heading(len(passages), bool(response.get('answer')))}**")
+    if response.get("answer"):
+        show_extra_sources(passages)
+        return
+    st.markdown(f"**{alternates_heading(len(passages))}**")
     for passage in passages:
         with st.container(border=True):
             quote_block(passage["quote"])
@@ -321,6 +344,25 @@ def show_alternates(response: dict) -> None:
                 with st.container(border=True):
                     st.caption(continuation_label(passage["warnings"]))
                     quote_block(passage["continuation"])
+
+
+def show_extra_sources(passages: list[dict]) -> None:
+    """The other passages a written answer used: folded away, in page order, one heading per page."""
+    with st.expander(extra_sources_label(passages)):
+        for citation, group in pages_in_order(passages):
+            st.markdown(f"**{citation['doc_name']}, {where_line(citation)}**")
+            shown_notes: set[str] = set()
+            for passage in group:
+                with st.container(border=True):
+                    quote_block(passage["quote"])
+                    for note in passage.get("notes", []):
+                        if note not in shown_notes:  # the same note once per page, not per chunk
+                            shown_notes.add(note)
+                            st.warning(note)
+                    if passage.get("continuation"):
+                        with st.container(border=True):
+                            st.caption(continuation_label(passage["warnings"]))
+                            quote_block(passage["continuation"])
 
 
 def show_response(response: dict) -> None:

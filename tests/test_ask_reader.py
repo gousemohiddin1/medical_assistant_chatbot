@@ -365,3 +365,27 @@ def test_two_ordinary_missing_words_do_not_drop_a_written_answer(cfg, collection
     fake = FakeReader(reading=lambda ps: reading(sources=[ps[2].id]))
     response = run("measles fever cough rash", cfg, collection, fake)
     assert response.status == Status.ANSWER
+
+
+# --- the note that explains a brand name -------------------------------------------------------
+
+
+def test_a_brand_name_gets_a_note_saying_what_the_book_calls_it(cfg, collection) -> None:
+    add_linezolid(collection)
+    fake = FakeReader(
+        queries=["linezolid (Zyvox) for resistant infections"], reading=cites("Linezolid")
+    )
+    response = run("Is Zyvox given for resistant infections?", cfg, collection, fake)
+    assert response.status == Status.ANSWER
+    assert response.name_notes == ["You asked about Zyvox; the book calls it linezolid."]
+
+
+def test_a_question_with_no_brand_name_gets_no_name_note(cfg, collection) -> None:
+    fake = FakeReader(reading=lambda ps: reading(sources=[ps[0].id]))
+    response = run("measles fever cough rash", cfg, collection, fake)
+    assert response.status == Status.ANSWER and response.name_notes == []
+
+
+def test_the_local_answer_has_no_name_notes(cfg, collection) -> None:
+    response = run("measles fever cough rash", cfg, collection, None)
+    assert response.name_notes == []
