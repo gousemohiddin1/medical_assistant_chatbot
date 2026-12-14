@@ -64,13 +64,13 @@ over the file. Never commit a real key.
 | `CLINIC_SCOPE` | `slice` | `slice` (five page ranges, 188 pages) or `full` (the whole book) |
 | `CLINIC_SELECTOR` | `local` | `llm` makes a model (via OpenRouter) pick the best of the 5 passages and sends the question and those passages out (the UI shows a notice); needs `OPENROUTER_API_KEY`. Measured on the full book: top-1 38 to 43 of 51 |
 | `CLINIC_QUERY_REWRITE` | `0` | `1` asks the configured OpenRouter model for one alternate wording of the question before hybrid search; only the question is sent for this extra request, and patient-detail questions are withheld. Experimental; needs `OPENROUTER_API_KEY`. |
-| `CLINIC_READER` | `local` | `openrouter` turns on the online reader (branch `s1g-reader`): the question is sent to OpenRouter (default model `google/gemini-3.1-flash-lite`, change with `CLINIC_READER_MODEL`) to plan the search, then again with up to 12 passages from the book so a model can write the answer; the passages it used are shown under it, exactly as stored. Any failure, a question that looks like it holds a person's details, or an answer with a number its passages lack falls back to the stored quote. Needs `OPENROUTER_API_KEY` and account credit; the request asks for providers that do not keep or train on prompts. The UI shows a notice. Measured on 132 unseen questions: see STATUS.md |
+| `CLINIC_READER` | `local` | `openrouter` turns on the online reader: the question is sent to OpenRouter (default model `google/gemini-3.1-flash-lite`, change with `CLINIC_READER_MODEL`) to plan the search, then again with up to 12 passages from the book so a model can write the answer; the passages it used are shown under it, exactly as stored. Any failure, a question that looks like it holds a person's details, or an answer with a number its passages lack falls back to the stored quote. Needs `OPENROUTER_API_KEY` and account credit; the request asks for providers that do not keep or train on prompts. The UI shows a notice. Measured on 140 unseen questions plus the repo's own question sets: see STATUS.md |
 | `CLINIC_MODEL` | `anthropic/claude-haiku-5.5` | The OpenRouter model id for the selector |
 | `CLINIC_TOOL_CHOICE` | `force` | `auto` for models that reject a forced tool call (Sonnet 5.5) |
 | `CLINIC_RERANK` | on | `0` turns the local re-ranker off (distance only) |
 | `CLINIC_DEBUG` | off | `1` adds the question text to the log |
 | `CLINIC_API_URL` | `http://127.0.0.1:8001` | Where the UI finds the API |
-| `OPENROUTER_API_KEY` | none | Only for the selector and `--compare`; keep it in `.env` |
+| `OPENROUTER_API_KEY` | none | For the online reader, the selector, the query rewrite and `--compare`; keep it in `.env` |
 
 The other settings (chunk sizes, excluded pages, slice ranges, cutoffs) live in `app/config.py`.
 
