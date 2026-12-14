@@ -1,0 +1,383 @@
+[
+  {
+    "id": "every-01",
+    "set": "everyday",
+    "question": "What are the classic symptoms of appendicitis?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      174
+    ],
+    "must_contain": "pain shifts to the right lower quadrant",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-02",
+    "set": "everyday",
+    "question": "What causes acute pancreatitis?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      209
+    ],
+    "must_contain": "Biliary tract disease and alcoholism",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-03",
+    "set": "everyday",
+    "question": "What causes peptic ulcers?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      200
+    ],
+    "must_contain": "H. pylori and NSAIDs",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-04",
+    "set": "everyday",
+    "question": "What usually causes iron deficiency anemia?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1060
+    ],
+    "must_contain": "usually results from blood loss",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-05",
+    "set": "everyday",
+    "question": "What crystals are seen in joint fluid in gout?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      376
+    ],
+    "must_contain": "negatively birefringent",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-06",
+    "set": "everyday",
+    "question": "What are the symptoms of meningitis?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1426
+    ],
+    "must_contain": "fever, headache, and stiff neck",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-07",
+    "set": "everyday",
+    "question": "What is Bell's palsy?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1929
+    ],
+    "must_contain": "unilateral peripheral 7th cranial nerve palsy",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-08",
+    "set": "everyday",
+    "question": "What causes cataracts?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      720
+    ],
+    "must_contain": "Cataracts occur with aging",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-09",
+    "set": "everyday",
+    "question": "How is cellulitis treated?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2392
+    ],
+    "must_contain": "effective against gram-positive organisms",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-10",
+    "set": "everyday",
+    "question": "What are the main signs of parkinsonism?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1936
+    ],
+    "must_contain": "resting tremor, and postural instability",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-11",
+    "set": "everyday",
+    "question": "How is severe otitis externa treated?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      523
+    ],
+    "must_contain": "insertion of a wick",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-12",
+    "set": "everyday",
+    "question": "What is septic shock?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2454
+    ],
+    "must_contain": "poorly responsive to initial fluid resuscitation",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-13",
+    "set": "everyday",
+    "question": "What are the symptoms of a bladder infection?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2474
+    ],
+    "must_contain": "dysuria, frequency, and urgency",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-14",
+    "set": "everyday",
+    "question": "What's the protocol for managing septic shock in the ICU?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2456
+    ],
+    "must_contain": "Fluid resuscitation with 0.9% normal saline",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-15",
+    "set": "everyday",
+    "question": "In a critical care unit, what corticosteroid regimen is used for septic shock?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2457
+    ],
+    "must_contain": "hydrocortisone 50 mg IV q 6 h",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-16",
+    "set": "everyday",
+    "question": "What's the treatment protocol for a patient with a DVT?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2383
+    ],
+    "must_contain": "given anticoagulants, initially an injectable heparin",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-17",
+    "set": "everyday",
+    "question": "What is a TIA?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1828
+    ],
+    "must_contain": "not associated with permanent brain infarction",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "every-18",
+    "set": "everyday",
+    "question": "What GCS score usually means a patient needs intubation?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1840
+    ],
+    "must_contain": "Glasgow Coma Scale score ≤ 8",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "every-19",
+    "set": "everyday",
+    "question": "What are the common symptoms of MS?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1953
+    ],
+    "must_contain": "visual and oculomotor abnormalities",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-20",
+    "set": "everyday",
+    "question": "What are the first-line drugs for TB?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1466
+    ],
+    "must_contain": "pyrazinamide (PZA)",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-21",
+    "set": "everyday",
+    "question": "What heart rate should rate control target in AFib?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2316
+    ],
+    "must_contain": "< 80 beats/min at rest",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-22",
+    "set": "everyday",
+    "question": "What symptoms does TSH deficiency cause?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      898
+    ],
+    "must_contain": "facial puffiness, hoarse voice",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-23",
+    "set": "everyday",
+    "question": "Is Flomax used for BPH?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      2624
+    ],
+    "must_contain": "tamsulosin, alfuzosin",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-24",
+    "set": "everyday",
+    "question": "What's the dose of Tamiflu for flu in adults?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1574,
+      2095
+    ],
+    "must_contain": "Oseltamivir 75 mg po bid",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-25",
+    "set": "everyday",
+    "question": "What dose of Zovirax is used for shingles?",
+    "category": "answerable",
+    "expected_status": "answer",
+    "expected_pages": [
+      1589
+    ],
+    "must_contain": "acyclovir 800 mg 5 times/day",
+    "valid_for": "full",
+    "blind": false
+  },
+  {
+    "id": "every-26",
+    "set": "everyday",
+    "question": "What's the Ozempic dose for weight loss?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "every-27",
+    "set": "everyday",
+    "question": "Can patients with early Alzheimer's get Leqembi?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "every-28",
+    "set": "everyday",
+    "question": "How do we manage long COVID symptoms?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "every-29",
+    "set": "everyday",
+    "question": "Should patients over 60 get the Arexvy RSV vaccine?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  },
+  {
+    "id": "every-30",
+    "set": "everyday",
+    "question": "How does Mounjaro compare with Ozempic?",
+    "category": "unanswerable",
+    "expected_status": "no_answer",
+    "expected_pages": [],
+    "must_contain": "",
+    "valid_for": "both",
+    "blind": false
+  }
+]

@@ -5,3 +5,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .DS_Store
+
+# The author's local files, kept out of the repository
+Project2_Medical_Assistant_GouseMohiddin.ipynb
+undercover.code-workspace
