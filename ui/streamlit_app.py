@@ -14,6 +14,11 @@ import httpx
 import streamlit as st
 from dotenv import dotenv_values
 
+try:  # started as "streamlit run ui/streamlit_app.py": the ui/ folder itself is on the path
+    import orca_style
+except ImportError:  # imported as ui.streamlit_app (the tests)
+    from ui import orca_style
+
 DEFAULT_API_URL = "http://127.0.0.1:8001"
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
@@ -349,8 +354,9 @@ def show_alternates(response: dict) -> None:
 def show_extra_sources(passages: list[dict]) -> None:
     """The other passages a written answer used: folded away, in page order, one heading per page."""
     with st.expander(extra_sources_label(passages)):
-        for citation, group in pages_in_order(passages):
-            st.markdown(f"**{citation['doc_name']}, {where_line(citation)}**")
+        for number, (citation, group) in enumerate(pages_in_order(passages), start=2):
+            # the passage above the box is source 1; these are 2, 3, ... in page order
+            st.html(orca_style.source_html(number, citation["doc_name"], where_line(citation)))
             shown_notes: set[str] = set()
             for passage in group:
                 with st.container(border=True):
@@ -389,11 +395,87 @@ def show_response(response: dict) -> None:
             st.table(rows)
 
 
+APP_NAME = "Clinic Reference Assistant"
+COMPOSER_HINT = "Ask what the reference book says…"
+SEARCHING = "Searching the book…"
+
+
+def current_theme() -> str | None:
+    """ "light" or "dark" as the viewer has it set, or None when Streamlit cannot say."""
+    try:
+        return st.context.theme.type
+    except Exception:  # noqa: BLE001 - an older Streamlit or a test run: the light palette is used
+        return None
+
+
+def pick_starter(question: str) -> None:
+    """A starter card was clicked: ask its question on the next run."""
+    st.session_state["starter"] = question
+
+
+def new_chat() -> None:
+    st.session_state["thread"] = []
+
+
+def show_sidebar(health: dict | None, thread: list[dict]) -> None:
+    """The brand, "New chat", what is on, and the questions asked in this browser session."""
+    with st.sidebar:
+        st.html(orca_style.brand_html("Clinic Reference", "Merck Manual look-up"))
+        st.button("New chat", icon=":material/add:", type="primary", on_click=new_chat, key="new")
+        if health:
+            chips = [(f"{health['chunks']} passages", False), (health["scope"], False)]
+            if health.get("reader") == "openrouter":
+                chips.append(("online reader on", True))
+            if health.get("selector") == "llm":
+                chips.append(("online picker on", True))
+            st.html(orca_style.status_html(chips))
+        if thread:
+            st.html(orca_style.history_html([turn["question"] for turn in thread]))
+
+
+def show_hero() -> None:
+    """The empty page: the logo, a line about the book, and four questions to start from."""
+    st.html(orca_style.hero_html())
+    with st.container(key="starters"):
+        columns = st.columns(2)
+        for index, (question, hint) in enumerate(orca_style.STARTERS):
+            columns[index % 2].button(
+                f"{question}  \n:gray[:small[{hint}]]",
+                key=f"starter-{index}",
+                on_click=pick_starter,
+                args=(question,),
+                use_container_width=True,
+            )
+
+
+def show_turn(number: int, turn: dict) -> None:
+    """One question (a bubble) and its reply (a card with the answer, sources and "Why")."""
+    st.html(orca_style.user_bubble_html(turn["question"]))
+    with st.container(key=f"reply-{number}"):
+        st.html(orca_style.assistant_head_html(APP_NAME))
+        if turn["problem"]:
+            st.error(turn["problem"])
+        else:
+            show_response(turn["response"])
+
+
+def ask_in_thread(question: str, thread: list[dict]) -> None:
+    """Send the question and keep the turn for this browser session (nothing is stored on disk)."""
+    with st.spinner(SEARCHING):
+        response, problem = ask_api(question)
+    if problem == EMPTY_QUESTION:
+        st.info(problem)  # nothing was sent, so there is no turn to keep
+        return
+    thread.append({"question": question, "response": response, "problem": problem})
+
+
 def main() -> None:
-    st.set_page_config(page_title="Clinic Reference Assistant")
-    st.title("Clinic Reference Assistant")
-    st.caption("Ask what the reference book says. You get a quote and its page.")
+    st.set_page_config(page_title=APP_NAME, page_icon=":material/health_and_safety:")
+    st.html(orca_style.stylesheet(current_theme()))
     health, error = check_health()
+    thread = st.session_state.setdefault("thread", [])
+    st.title(APP_NAME)
+    st.caption("Ask what the reference book says. You get a quote and its page.")
     if error:
         st.error(error)
     elif not health["index_ready"]:
@@ -403,18 +485,16 @@ def main() -> None:
     notice = online_model_notice(health)
     if notice:
         st.warning(notice)
-    with st.form("ask"):
-        question = st.text_input("Question", max_chars=QUESTION_MAX_CHARS)
-        submitted = st.form_submit_button("Ask")
-    if submitted:
-        response, problem = ask_api(question)
-        if problem:
-            if problem == EMPTY_QUESTION:
-                st.info(problem)
-            else:
-                st.error(problem)
-        else:
-            show_response(response)
+    typed = st.chat_input(COMPOSER_HINT, max_chars=QUESTION_MAX_CHARS)
+    question = typed or st.session_state.pop("starter", None)
+    if question is not None:
+        ask_in_thread(question, thread)
+    if thread:
+        for number, turn in enumerate(thread):
+            show_turn(number, turn)
+    else:
+        show_hero()
+    show_sidebar(health, thread)  # after the question was added, so its list is up to date
     st.divider()
     st.caption(NOT_MEDICAL_ADVICE)
 

@@ -200,6 +200,8 @@ decisions are recorded in the design doc and `spike_decisions.md`.
 | `app/logs.py` | The request-log summary: status counts, rules, gates, latency, tokens |
 | `app/config.py` | All settings |
 | `ui/streamlit_app.py` | The page; it talks to the API and never imports `app` |
+| `ui/orca_style.py` | The look of the page (colours, gradient, cards, starter prompts), taken from the Orca web UI in `rag-for-unstructured-data-altgan2`; plain strings, escaped, no `app` import |
+| `.streamlit/config.toml` | The light and dark colour themes (Orca's palette); the page follows the system setting |
 | `tests/` | The tests, and the question files for the evaluation |
 | `spike/` | Throwaway measurement scripts from Phase 1 (exempt from tests) |
 | `docs/designs/` | The design and the spike decisions |

@@ -1,0 +1,23 @@
+# The look of the page, taken from the Orca web UI (rag-for-unstructured-data-altgan2/web/orca).
+# Light and dark palettes; the page follows the system setting unless the viewer picks one.
+[client]
+toolbarMode = "minimal"
+
+[theme]
+primaryColor = "#4f46e5"
+font = "sans serif"
+baseRadius = "large"
+
+[theme.light]
+primaryColor = "#4f46e5"
+backgroundColor = "#f6f7fb"
+secondaryBackgroundColor = "#f1f3f9"
+textColor = "#111827"
+borderColor = "#e2e6f0"
+
+[theme.dark]
+primaryColor = "#818cf8"
+backgroundColor = "#090b14"
+secondaryBackgroundColor = "#111524"
+textColor = "#e8ecf7"
+borderColor = "#282f4a"

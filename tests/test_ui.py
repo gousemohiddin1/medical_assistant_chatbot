@@ -1,3 +1,4 @@
+import html
 from pathlib import Path
 
 import httpx
@@ -217,11 +218,12 @@ def texts(elements) -> list[str]:
     return [e.value for e in elements]
 
 
-def test_the_page_shows_the_form_and_the_footer(monkeypatch) -> None:
+def test_the_page_shows_the_composer_the_starters_and_the_footer(monkeypatch) -> None:
     fake_api(monkeypatch, READY)
     at = page()
     assert not at.exception and at.title[0].value == "Clinic Reference Assistant"
-    assert at.text_input[0].label == "Question" and at.button[0].label == "Ask"
+    assert at.chat_input[0].placeholder == ui.COMPOSER_HINT
+    assert not at.text_input  # the old question box is gone
     assert ui.NOT_MEDICAL_ADVICE in texts(at.caption)
     assert not at.error and not at.warning
 
@@ -229,7 +231,7 @@ def test_the_page_shows_the_form_and_the_footer(monkeypatch) -> None:
 def test_the_page_says_when_the_api_is_not_running_and_keeps_the_form(monkeypatch) -> None:
     fake_api(monkeypatch, None)
     at = page()
-    assert ui.API_DOWN in texts(at.error) and at.text_input and at.button
+    assert ui.API_DOWN in texts(at.error) and at.chat_input
 
 
 def test_the_page_warns_when_the_index_is_not_ready(monkeypatch) -> None:
@@ -238,8 +240,7 @@ def test_the_page_warns_when_the_index_is_not_ready(monkeypatch) -> None:
 
 
 def ask(at: AppTest, question: str) -> AppTest:
-    at.text_input[0].input(question)
-    return at.button[0].click().run()
+    return at.chat_input[0].set_value(question).run()
 
 
 def test_an_empty_submit_shows_a_hint_and_sends_nothing(monkeypatch) -> None:
@@ -577,11 +578,10 @@ def test_the_extra_sources_are_folded_one_heading_per_page_in_page_order(monkeyp
     at = ask(page(), "What is the dose?")
     box = next(e for e in at.expander if e.label.startswith("Also used"))
     assert box.proto.expanded is False  # folded until opened
-    headings = [m for m in texts(at.markdown) if m.startswith("**Test Book, eBook p.")]
-    assert headings == [
-        "**Test Book, eBook p. 436 (PDF 446)**",
-        "**Test Book, eBook p. 438 (PDF 448)**",
-    ]
+    cards = [h for h in texts(at.get("html")) if 'class="orca-source"' in h]
+    assert len(cards) == 2  # one card per page, not per chunk
+    assert 'orca-badge">2</span>' in cards[0] and "eBook p. 436 (PDF 446)" in cards[0]
+    assert 'orca-badge">3</span>' in cards[1] and "eBook p. 438 (PDF 448)" in cards[1]
     quotes = [h for h in texts(at.get("html")) if "-446" in h or "-448" in h]
     assert [h.removeprefix("<blockquote>").removesuffix("</blockquote>") for h in quotes] == [
         "only-446",
@@ -627,3 +627,124 @@ def test_a_reader_no_answer_shows_the_info_box(monkeypatch) -> None:
     fake_api(monkeypatch, READY, other("no_answer", "I could not find that.", trace=trace))
     at = ask(page(), "Something else")
     assert "I could not find that." in texts(at.info)
+
+
+# --- the Orca look: style helpers, the thread, starters, new chat --------------------------
+
+
+from ui import orca_style
+
+
+def test_the_palette_follows_the_theme() -> None:
+    light, dark = orca_style.tokens("light"), orca_style.tokens("dark")
+    assert "--bg:246 247 251" in light and "--bg:9 11 20" in dark
+    assert orca_style.tokens(None) == light  # unknown means light
+
+
+def test_the_stylesheet_holds_the_palette_and_the_rules() -> None:
+    sheet = orca_style.stylesheet("dark")
+    assert sheet.startswith("<style>") and sheet.endswith("</style>")
+    assert "--surface:17 21 36" in sheet and ".orca-bubble" in sheet
+    assert "prefers-reduced-motion" in sheet
+
+
+def test_what_a_person_typed_is_escaped_in_every_html_helper() -> None:
+    nasty = '<img src=x onerror="alert(1)"> & "quotes"'
+    for built in (
+        orca_style.user_bubble_html(nasty),
+        orca_style.source_html(2, nasty, nasty),
+        orca_style.history_html([nasty]),
+        orca_style.status_html([(nasty, True)]),
+        orca_style.brand_html(nasty, nasty),
+        orca_style.assistant_head_html(nasty),
+    ):
+        assert "<img" not in built and "&lt;img" in built
+
+
+def test_the_history_is_shortened() -> None:
+    assert "x" * 81 not in orca_style.history_html(["x" * 200])
+
+
+def test_every_starter_question_passes_the_policy_rules() -> None:
+    assert len(orca_style.STARTERS) == 4
+    for question, hint in orca_style.STARTERS:
+        assert policy.check_question(question).kind == policy.OK and hint
+        assert len(question) <= ui.QUESTION_MAX_CHARS
+
+
+def test_the_empty_page_shows_the_hero_and_four_starters(monkeypatch) -> None:
+    fake_api(monkeypatch, READY)
+    at = page()
+    assert any('class="orca-hero"' in h for h in texts(at.get("html")))
+    starters = sorted(b.key for b in at.button if b.key.startswith("starter-"))
+    assert starters == [f"starter-{n}" for n in range(4)]
+
+
+def test_a_starter_asks_its_question(monkeypatch) -> None:
+    sent = []
+    fake_api(monkeypatch, READY, answer())
+    monkeypatch.setattr(
+        httpx, "post", lambda url, json=None, **k: sent.append(json) or FakeReply(200, answer())
+    )
+    at = page()
+    at = at.button(key="starter-1").click().run()
+    assert sent == [{"question": orca_style.STARTERS[1][0]}]
+    assert not any(
+        'class="orca-hero"' in h for h in texts(at.get("html"))
+    )  # the hero gives way to the thread
+    assert any(
+        html.escape(orca_style.STARTERS[1][0]) in h for h in texts(at.get("html"))
+    )  # shown as a bubble
+
+
+def test_the_question_is_shown_as_an_escaped_bubble(monkeypatch) -> None:
+    fake_api(monkeypatch, READY, answer())
+    at = ask(page(), "<b>bold</b> dose?")
+    bubbles = [h for h in texts(at.get("html")) if 'class="orca-bubble"' in h]
+    assert len(bubbles) == 1 and "&lt;b&gt;bold&lt;/b&gt; dose?" in bubbles[0]
+    assert "<b>bold</b>" not in bubbles[0]
+
+
+def test_each_question_adds_a_turn_and_the_sidebar_lists_them(monkeypatch) -> None:
+    fake_api(monkeypatch, READY, answer())
+    at = ask(page(), "first question")
+    at = ask(at, "second question")
+    assert len(at.session_state["thread"]) == 2
+    bubbles = [h for h in texts(at.get("html")) if 'class="orca-bubble"' in h]
+    assert len(bubbles) == 2 and "first question" in bubbles[0] and "second question" in bubbles[1]
+    history = [h for h in texts(at.get("html")) if 'class="orca-history"' in h]
+    assert len(history) == 1 and "first question" in history[0] and "second question" in history[0]
+
+
+def test_new_chat_clears_the_thread_and_brings_back_the_hero(monkeypatch) -> None:
+    fake_api(monkeypatch, READY, answer())
+    at = ask(page(), "a question")
+    assert at.session_state["thread"]
+    at = at.button(key="new").click().run()
+    assert at.session_state["thread"] == []
+    assert any('class="orca-hero"' in h for h in texts(at.get("html")))
+
+
+def test_a_failed_request_is_shown_inside_its_reply(monkeypatch) -> None:
+    fake_api(monkeypatch, READY)
+    monkeypatch.setattr(
+        httpx, "post", lambda *a, **k: (_ for _ in ()).throw(httpx.ConnectError("x"))
+    )
+    at = ask(page(), "a question")
+    assert ui.API_DOWN in texts(at.error)
+    assert at.session_state["thread"][0]["problem"] == ui.API_DOWN
+
+
+def test_the_sidebar_says_what_is_on(monkeypatch) -> None:
+    fake_api(monkeypatch, {**READY, "reader": "openrouter", "selector": "local"})
+    status = [h for h in texts(page().get("html")) if 'class="orca-status"' in h]
+    assert len(status) == 1 and "5 passages" in status[0] and "online reader on" in status[0]
+    fake_api(monkeypatch, READY)
+    status = [h for h in texts(page().get("html")) if 'class="orca-status"' in h]
+    assert "online reader on" not in status[0]
+
+
+def test_the_style_sheet_is_added_once_per_page(monkeypatch) -> None:
+    fake_api(monkeypatch, READY)
+    sheets = [h for h in texts(page().get("html")) if h.startswith("<style>")]
+    assert len(sheets) == 1
