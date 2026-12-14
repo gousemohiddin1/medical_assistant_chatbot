@@ -216,7 +216,7 @@ line. Exit codes: 0 fine, 1 an unanswerable question was answered, 2 the run cou
 (missing question file, key or index). `tests/offbook_questions.json` holds unrelated questions
 for setting the cutoff, and `tests/questions_guide.md` explains how to write new questions.
 
-## Results (2026-11-26)
+## Results (2026-11-26, the first measurement; later results are below)
 
 Top-1 pass rate on the author's 25 (slice) and 31 (full book) answerable questions. Every
 column had 0 false answers on the unanswerable questions, and every quote is the stored chunk.
@@ -232,6 +232,35 @@ The design's 70% top-1 target is not met; the author accepted that. The model se
 the question and the top 5 chunks to OpenRouter, so it is off by default. It did not clearly
 beat the local re-ranker, which is why the re-ranker stays the default. The question set is
 small, so differences of one question are within noise.
+
+## Results now (2026-12-10)
+
+Full-book index (`CLINIC_SCOPE=full`), strict top-1 (the shown passage is on an expected page and
+holds the key phrase), after hybrid search, abbreviation expansion and the context label. 0 false
+answers on every set run after the last code change.
+
+| Question set (answerable) | Default (local quote) | With the online reader |
+| --- | --- | --- |
+| `tests/questions.json` (52) | 40 | **45** (right passage shown: 49) |
+| `tests/holdout.json` (10) | 8 | **9** (shown 10) |
+| `tests/everyday.json` (25) | 9 | **15** (shown 20) |
+| 140 unseen questions (92) | 44 | **62** (shown 79; local 52) |
+| 60 fresh questions (24) | 11 | **21** (shown 23; local 13) |
+
+Unanswerable questions: the reader refused 30 of 30 in a fresh 40 (the local answer gave one false
+answer there) and 35 of 36 in a fresh 60 (the one miss was refused by the policy rule, as in the
+local answer). Read these with care:
+
+- The reader numbers need `CLINIC_READER=openrouter`, an OpenRouter key with credit and the full
+  index. They were measured with `google/gemini-3.1-flash-lite`; every guard (number check,
+  "the passages do not cover it" check, rare-word check) is a phrase or word rule, not a proof.
+- The 140-question and fresh files are in a scratch folder, not in this repository, so only the
+  three files above can be re-run from here. The Eylea rule was added after seeing the 140 set, so
+  the fresh sets are the cleaner evidence. Some "misses" are ground-truth gaps (a correct answer
+  on a page missing from the expected list); the strict score was kept.
+- Known wrong-page cases: blind-02 and the folate/methotrexate question. The default stays the
+  local quote; `provider.data_collection: deny` asks OpenRouter not to keep prompts but does not
+  guarantee it, so arrange paid or zero-retention terms before any real patient data.
 
 ## Limitations and what did not work
 
@@ -326,7 +355,14 @@ several questions). Top-1 of 25 on the slice; today's pipeline is 16.
 A by-eye look at the failures found chunks that straddle two sections (18% of chunks have a
 heading in the middle) and an answer chunk that does not name its disease. The label change that did help is described above. Untested ideas: a stronger embedder, keyword search.
 
-## Next step: fix the retrieval misses (planned, not started)
+## Retrieval plan (status 2026-12-13)
+
+This plan was written on 2026-11-29. Since then: more questions were written (hold-out, everyday,
+140 unseen and two fresh sets); hybrid keyword search is built and on; abbreviation expansion is
+built; the pool of 10 for the local re-ranker was tried and not adopted (top-1 39 against 40 of
+52; the online reader uses a pool of 12); the bge-small embedder was tried and not adopted;
+query rewriting is built but opt-in (46 against 47 of 52); the online reader is built (see
+Settings). Overlapping chunks were not tried. The original plan follows, unchanged.
 
 The biggest remaining weakness is retrieval. The search keeps only the 5 closest passages, and
 the re-ranker or model can only choose among those 5. If the right passage is not in the 5,
