@@ -1,0 +1,504 @@
+[
+ {
+  "id": "n3-001",
+  "set": "brand_names",
+  "question": "Does Trikafta work for cystic fibrosis?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-002",
+  "set": "brand_names",
+  "question": "What Mucomyst dose may protect the kidneys around a contrast procedure?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   2571
+  ],
+  "must_contain": "acetylcysteine, 600 mg po bid",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n3-003",
+  "set": "brand_names",
+  "question": "Does Lynparza help ovarian cancer with BRCA mutations?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-004",
+  "set": "brand_names",
+  "question": "Is Rexulti approved for schizophrenia?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-005",
+  "set": "brand_names",
+  "question": "Can Hemlibra prevent bleeding in hemophilia A?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-006",
+  "set": "brand_names",
+  "question": "Does Spinraza treat spinal muscular atrophy?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-007",
+  "set": "brand_names",
+  "question": "What's the Narcan dose for an opioid overdose?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   1689,
+   1805
+  ],
+  "must_contain": "0.4 mg IV",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n3-008",
+  "set": "brand_names",
+  "question": "Is Xofluza as good as oseltamivir for influenza?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-009",
+  "set": "brand_names",
+  "question": "Can Aimovig prevent migraine attacks?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-010",
+  "set": "brand_names",
+  "question": "Is Evenity used for osteoporosis in postmenopausal women?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-011",
+  "set": "brand_names",
+  "question": "Can Narcan be given under the tongue?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   1805
+  ],
+  "must_contain": "sublingually",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n3-012",
+  "set": "brand_names",
+  "question": "Is Dupixent approved for moderate to severe atopic dermatitis?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-013",
+  "set": "brand_names",
+  "question": "How do I train a puppy to stop barking?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-014",
+  "set": "brand_names",
+  "question": "What is Jakafi used for in myelofibrosis?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-015",
+  "set": "brand_names",
+  "question": "Does Lantus have a peak of action?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   1020
+  ],
+  "must_contain": "no discernible peak of action",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n3-016",
+  "set": "brand_names",
+  "question": "What is the Vyvanse dose for ADHD in children?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-017",
+  "set": "brand_names",
+  "question": "Does Cosentyx treat plaque psoriasis?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-018",
+  "set": "brand_names",
+  "question": "Can Toradol be given by injection?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   1802
+  ],
+  "must_contain": "only ketorolac can be given parenterally",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n3-019",
+  "set": "brand_names",
+  "question": "Which ICD-10 code is used for type 2 diabetes with neuropathy?",
+  "category": "unanswerable",
+  "subtype": "admin",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-020",
+  "set": "brand_names",
+  "question": "What are the symptoms of long COVID?",
+  "category": "unanswerable",
+  "subtype": "newdisease",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-021",
+  "set": "brand_names",
+  "question": "Does Farxiga help chronic kidney disease?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-022",
+  "set": "brand_names",
+  "question": "What's the Solu-Medrol dose for a severe CNS lupus crisis?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   396
+  ],
+  "must_contain": "methylprednisolone 1 g by slow (1-h) IV infusion",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n3-023",
+  "set": "brand_names",
+  "question": "Is Biktarvy a first-line regimen for HIV infection?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-024",
+  "set": "brand_names",
+  "question": "What does the 2022 KDIGO guideline recommend for SGLT2 inhibitors in chronic kidney disease?",
+  "category": "unanswerable",
+  "subtype": "guideline",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-025",
+  "set": "brand_names",
+  "question": "What's the Hydrodiuril dose to prevent recurrent kidney stones?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   2536
+  ],
+  "must_contain": "hydrochlorothiazide 25 mg po bid",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n3-026",
+  "set": "brand_names",
+  "question": "Is Imbruvica used for chronic lymphocytic leukemia?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-027",
+  "set": "brand_names",
+  "question": "Can Praluent lower LDL in familial hypercholesterolemia?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-028",
+  "set": "brand_names",
+  "question": "What is the starting dose of Entresto for heart failure?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-029",
+  "set": "brand_names",
+  "question": "How much Phenergan is given IM for nausea in adults?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   220
+  ],
+  "must_contain": "promethazine 12.5 to 25 mg IM tid or qid",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n3-030",
+  "set": "brand_names",
+  "question": "How often is Trulicity injected for type 2 diabetes?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-031",
+  "set": "brand_names",
+  "question": "What is the clinic's policy on sick leave?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-032",
+  "set": "brand_names",
+  "question": "What is the usual target dose of Zestril?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   2289
+  ],
+  "must_contain": "lisinopril 20 to 30 mg once/day",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n3-033",
+  "set": "brand_names",
+  "question": "Is Xeljanz used for rheumatoid arthritis?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-034",
+  "set": "brand_names",
+  "question": "What is the Wegovy dose for obesity?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-035",
+  "set": "brand_names",
+  "question": "What is the Compazine IV dose for vomiting?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   212,
+   220
+  ],
+  "must_contain": "prochlorperazine 5 to 10 mg IV",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n3-036",
+  "set": "brand_names",
+  "question": "Does Opdivo help non-small cell lung cancer?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-037",
+  "set": "brand_names",
+  "question": "Is Keytruda used for advanced melanoma?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-038",
+  "set": "brand_names",
+  "question": "How is transcatheter aortic valve replacement done for aortic stenosis?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-039",
+  "set": "brand_names",
+  "question": "Is Ocrevus used for multiple sclerosis?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n3-040",
+  "set": "brand_names",
+  "question": "Is Belsomra safe for chronic insomnia in older adults?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ }
+]

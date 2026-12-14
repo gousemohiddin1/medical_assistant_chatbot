@@ -1,0 +1,770 @@
+[
+ {
+  "id": "n4-001",
+  "set": "mostly_unanswerable",
+  "question": "What does the 2023 ACC/AHA guideline say about statin intensity?",
+  "category": "unanswerable",
+  "subtype": "guideline",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-002",
+  "set": "mostly_unanswerable",
+  "question": "How do I reset the clinic printer?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-003",
+  "set": "mostly_unanswerable",
+  "question": "What do the 2024 ADA standards of care recommend for HbA1c targets?",
+  "category": "unanswerable",
+  "subtype": "guideline",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-004",
+  "set": "mostly_unanswerable",
+  "question": "What CSF glucose level is expected in bacterial meningitis?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1915
+  ],
+  "must_contain": "< 40 mg/dL",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-005",
+  "set": "mostly_unanswerable",
+  "question": "Is Zurzuvae used for postpartum depression?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-006",
+  "set": "mostly_unanswerable",
+  "question": "Can massive Bence Jones proteinuria occur with normal kidney function?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1181
+  ],
+  "must_contain": "intact renal function",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-007",
+  "set": "mostly_unanswerable",
+  "question": "Why is anti-DNase B tested along with antistreptolysin O?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   3017
+  ],
+  "must_contain": "anti-DNase B",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-008",
+  "set": "mostly_unanswerable",
+  "question": "How common is GAD?",
+  "category": "answerable",
+  "subtype": "abbrev",
+  "expected_status": "answer",
+  "expected_pages": [
+   1667
+  ],
+  "must_contain": "about 3% of the population",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-009",
+  "set": "mostly_unanswerable",
+  "question": "How do I cook salmon without drying it out?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-010",
+  "set": "mostly_unanswerable",
+  "question": "What antibiotics are used first for native valve endocarditis?",
+  "category": "answerable",
+  "subtype": "multi",
+  "expected_status": "answer",
+  "expected_pages": [
+   2349
+  ],
+  "must_contain": "nafcillin 2 g IV q 4 h",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-011",
+  "set": "mostly_unanswerable",
+  "question": "What is MIS-C in children?",
+  "category": "unanswerable",
+  "subtype": "newdisease",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-012",
+  "set": "mostly_unanswerable",
+  "question": "How accurate is artificial intelligence at reading chest x-rays?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-013",
+  "set": "mostly_unanswerable",
+  "question": "When is HPV testing preferred for follow-up of an ASCUS Pap result?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2744
+  ],
+  "must_contain": "HPV testing is the preferred method of follow-up evaluation",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-014",
+  "set": "mostly_unanswerable",
+  "question": "What does the 2022 ESC guideline say about heart failure drugs?",
+  "category": "unanswerable",
+  "subtype": "guideline",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-015",
+  "set": "mostly_unanswerable",
+  "question": "How common is Parkinson disease in people over 80?",
+  "category": "answerable",
+  "subtype": "lay",
+  "expected_status": "answer",
+  "expected_pages": [
+   1941
+  ],
+  "must_contain": "10% of people ≥ 80 yr",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-016",
+  "set": "mostly_unanswerable",
+  "question": "How is cabotegravir used for HIV prevention?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-017",
+  "set": "mostly_unanswerable",
+  "question": "How much folate is given with methotrexate?",
+  "category": "answerable",
+  "subtype": "dose",
+  "expected_status": "answer",
+  "expected_pages": [
+   431
+  ],
+  "must_contain": "folate, 1 mg po once/day",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-018",
+  "set": "mostly_unanswerable",
+  "question": "How do I fix a leaking faucet?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-019",
+  "set": "mostly_unanswerable",
+  "question": "Can ChatGPT be used to write clinic notes?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-020",
+  "set": "mostly_unanswerable",
+  "question": "What are the six manifestations used in the proposed Sjögren syndrome criteria?",
+  "category": "answerable",
+  "subtype": "multi",
+  "expected_status": "answer",
+  "expected_pages": [
+   391
+  ],
+  "must_contain": "eye symptoms, oral symptoms, positive eye tests",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-021",
+  "set": "mostly_unanswerable",
+  "question": "How do I use a Fitbit to track blood pressure?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-022",
+  "set": "mostly_unanswerable",
+  "question": "What is the CPT code for a chest x-ray?",
+  "category": "unanswerable",
+  "subtype": "admin",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-023",
+  "set": "mostly_unanswerable",
+  "question": "When and how is diabetes rechecked after gestational diabetes?",
+  "category": "answerable",
+  "subtype": "multi",
+  "expected_status": "answer",
+  "expected_pages": [
+   2810
+  ],
+  "must_contain": "75 g of glucose at 6 to 12 wk postpartum",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-024",
+  "set": "mostly_unanswerable",
+  "question": "Can a smartwatch detect atrial fibrillation?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-025",
+  "set": "mostly_unanswerable",
+  "question": "How do I get prior authorization for an MRI?",
+  "category": "unanswerable",
+  "subtype": "admin",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-026",
+  "set": "mostly_unanswerable",
+  "question": "What is a good recipe for banana bread?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-027",
+  "set": "mostly_unanswerable",
+  "question": "What is the rapid IV bolus dose of adenosine?",
+  "category": "answerable",
+  "subtype": "dose",
+  "expected_status": "answer",
+  "expected_pages": [
+   2320
+  ],
+  "must_contain": "6 mg by rapid IV bolus",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-028",
+  "set": "mostly_unanswerable",
+  "question": "Is Ubrelvy taken during a migraine attack?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-029",
+  "set": "mostly_unanswerable",
+  "question": "How is obstructive sleep apnea diagnosed in children?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2078
+  ],
+  "must_contain": "overnight polysomnography in a sleep laboratory",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-030",
+  "set": "mostly_unanswerable",
+  "question": "What does slow head growth in an undernourished child indicate?",
+  "category": "answerable",
+  "subtype": "lay",
+  "expected_status": "answer",
+  "expected_pages": [
+   3102
+  ],
+  "must_contain": "very severe or longstanding undernutrition",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-031",
+  "set": "mostly_unanswerable",
+  "question": "Does Kerendia slow diabetic kidney disease?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-032",
+  "set": "mostly_unanswerable",
+  "question": "Can Tezspire be used for severe asthma?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-033",
+  "set": "mostly_unanswerable",
+  "question": "Is Stelara effective for Crohn disease?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-034",
+  "set": "mostly_unanswerable",
+  "question": "What is the Verzenio dose for breast cancer?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-035",
+  "set": "mostly_unanswerable",
+  "question": "Does Beyfortus prevent RSV infection in infants?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-036",
+  "set": "mostly_unanswerable",
+  "question": "What cancer is CA 19-9 most sensitive for?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1210
+  ],
+  "must_contain": "more sensitive for pancreatic cancer",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-037",
+  "set": "mostly_unanswerable",
+  "question": "What is the clinic's policy for patient no-shows?",
+  "category": "unanswerable",
+  "subtype": "admin",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-038",
+  "set": "mostly_unanswerable",
+  "question": "Is Leqembi used for early Alzheimer disease?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-039",
+  "set": "mostly_unanswerable",
+  "question": "What is the amoxicillin dose for a dog's ear infection?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-040",
+  "set": "mostly_unanswerable",
+  "question": "Does Skyrizi treat plaque psoriasis?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-041",
+  "set": "mostly_unanswerable",
+  "question": "What is the Kesimpta dose for relapsing multiple sclerosis?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-042",
+  "set": "mostly_unanswerable",
+  "question": "What is a polygenic risk score?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-043",
+  "set": "mostly_unanswerable",
+  "question": "How many untreated children with strabismus lose some vision?",
+  "category": "answerable",
+  "subtype": "lay",
+  "expected_status": "answer",
+  "expected_pages": [
+   3090
+  ],
+  "must_contain": "about 50% of children with strabismus",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-044",
+  "set": "mostly_unanswerable",
+  "question": "How often is Repatha injected?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-045",
+  "set": "mostly_unanswerable",
+  "question": "What commonly causes acquired platelet function disorders?",
+  "category": "answerable",
+  "subtype": "lay",
+  "expected_status": "answer",
+  "expected_pages": [
+   1097
+  ],
+  "must_contain": "aspirin and other drugs",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-046",
+  "set": "mostly_unanswerable",
+  "question": "How often is vaginal birth successful after a previous cesarean?",
+  "category": "answerable",
+  "subtype": "lay",
+  "expected_status": "answer",
+  "expected_pages": [
+   2854
+  ],
+  "must_contain": "about 75% of women",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-047",
+  "set": "mostly_unanswerable",
+  "question": "What amoxicillin dose is used for acute sinusitis?",
+  "category": "answerable",
+  "subtype": "dose",
+  "expected_status": "answer",
+  "expected_pages": [
+   592
+  ],
+  "must_contain": "amoxicillin 500 mg po q 8 h",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-048",
+  "set": "mostly_unanswerable",
+  "question": "Who won the 2022 World Cup?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-049",
+  "set": "mostly_unanswerable",
+  "question": "What diet changes reduce cystine excretion?",
+  "category": "answerable",
+  "subtype": "lay",
+  "expected_status": "answer",
+  "expected_pages": [
+   3172
+  ],
+  "must_contain": "dietary Na (100 mEq/day)",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-050",
+  "set": "mostly_unanswerable",
+  "question": "Does Nexletol lower LDL in statin-intolerant patients?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-051",
+  "set": "mostly_unanswerable",
+  "question": "What is the lung injury caused by vaping called?",
+  "category": "unanswerable",
+  "subtype": "newdisease",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-052",
+  "set": "mostly_unanswerable",
+  "question": "How long does it usually take for lymphedema to resolve with treatment?",
+  "category": "answerable",
+  "subtype": "lay",
+  "expected_status": "answer",
+  "expected_pages": [
+   2727
+  ],
+  "must_contain": "typically in 1 to 4 wk",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-053",
+  "set": "mostly_unanswerable",
+  "question": "What should I wear to a job interview?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-054",
+  "set": "mostly_unanswerable",
+  "question": "When should travelers start self-treatment for diarrhea?",
+  "category": "answerable",
+  "subtype": "lay",
+  "expected_status": "answer",
+  "expected_pages": [
+   3623
+  ],
+  "must_contain": "Self-initiated treatment is indicated for moderate to severe symptoms",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-055",
+  "set": "mostly_unanswerable",
+  "question": "How many calories are in a bagel?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-056",
+  "set": "mostly_unanswerable",
+  "question": "What are the early symptoms of SBE?",
+  "category": "answerable",
+  "subtype": "abbrev",
+  "expected_status": "answer",
+  "expected_pages": [
+   2347
+  ],
+  "must_contain": "low-grade fever",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-057",
+  "set": "mostly_unanswerable",
+  "question": "What drugs are given if Crohn disease patients cannot stop corticosteroids?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   250
+  ],
+  "must_contain": "azathioprine or 6-mercaptopurine",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-058",
+  "set": "mostly_unanswerable",
+  "question": "Can I give my horse penicillin for a cough?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n4-059",
+  "set": "mostly_unanswerable",
+  "question": "What features characterize rosacea?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   774
+  ],
+  "must_contain": "rhinophyma",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n4-060",
+  "set": "mostly_unanswerable",
+  "question": "How do I jump-start a car?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ }
+]

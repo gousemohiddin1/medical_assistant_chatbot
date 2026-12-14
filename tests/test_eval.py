@@ -183,6 +183,18 @@ def test_the_real_question_file_loads() -> None:
     assert len({q.id for q in real}) == len(real)
 
 
+@pytest.mark.parametrize(
+    ("name", "answerable", "unanswerable"),
+    [("broad_unseen", 92, 48), ("brand_names", 10, 30), ("mostly_unanswerable", 24, 36)],
+)
+def test_the_measured_question_sets_load(name: str, answerable: int, unanswerable: int) -> None:
+    """The three sets behind the numbers in README "Results now": every file loads, ids are unique."""
+    questions = load_questions(REPO_ROOT / "tests" / f"{name}.json")
+    assert len({q.id for q in questions}) == len(questions)
+    assert sum(q.category == "answerable" for q in questions) == answerable
+    assert sum(q.category == "unanswerable" for q in questions) == unanswerable
+
+
 def test_the_unfilled_template_is_rejected_so_it_cannot_be_evaluated_by_mistake() -> None:
     with pytest.raises(ValueError, match="expected_pages"):
         load_questions(REPO_ROOT / "tests" / "questions.template.json")

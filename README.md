@@ -216,6 +216,28 @@ line. Exit codes: 0 fine, 1 an unanswerable question was answered, 2 the run cou
 (missing question file, key or index). `tests/offbook_questions.json` holds unrelated questions
 for setting the cutoff, and `tests/questions_guide.md` explains how to write new questions.
 
+### Question sets
+
+Every set is a JSON array in `tests/`, in the format described in `tests/questions_guide.md`.
+Run one with `python -m app.eval --questions tests/<file>` (add `--reader` for the online reader,
+and `CLINIC_SCOPE=full` for the full book). A question counts as right ("strict") when the answer
+cites a page in `expected_pages` and the cited passage holds the `must_contain` phrase.
+
+| File | Questions | What it is for |
+| --- | --- | --- |
+| `questions.json` | 91 on the full book: 52 answer-type (42 answerable, 10 near-miss), 28 unanswerable, 6 refusal, 5 emergency; 5 are blind | The author's main set. Cutoffs, ranking and the safety rules were tuned on it, so its numbers are the most optimistic. The 5 blind questions were written from chapter headings only. Works on both the slice and the full book. |
+| `holdout.json` | 20: 8 answerable, 2 near-miss, 10 unanswerable | Author's questions kept out of `questions.json` so the tuning numbers stay comparable. Run once, nothing tuned after. |
+| `everyday.json` | 30: 25 answerable, 5 unanswerable | Questions in the plain everyday wording a staff member would type, not the book's wording. Run once, nothing tuned after. 23 of the 30 need the full book. |
+| `broad_unseen.json` | 140: 92 answerable, 48 unanswerable | A wide, mixed set written with Claude's help after the retrieval was tuned, so it was unseen by that tuning; every expected page was checked against the book text. Used to compare the local answer with the online reader. The Eylea guard was added after seeing it. The answerable questions need the full book. |
+| `brand_names.json` | 40: 10 answerable, 30 unanswerable | The brand-name test. 25 new drugs whose brand and generic name are not in the book, plus 5 other new topics (long COVID, TAVR, a 2022 guideline, an ICD-10 code, off-topic), must all give "I don't know". 10 answerable questions use a brand the book never prints but whose generic name it does (for example Zyvox and linezolid). Written after the last code change, so a clean check. The answerable questions need the full book. |
+| `mostly_unanswerable.json` | 60: 24 answerable, 36 unanswerable | A stress test of "I don't know". Unanswerable: 12 new-drug brands, new diseases and technology (vaping injury, MIS-C, smartwatch, ChatGPT), 3 current guidelines, 3 admin questions, 10 off-topic (including dog and horse doses); every key term was checked absent from the whole book. Answerable: plain, everyday, dose, multi-part and abbreviation questions, each phrase checked on its page. The answerable questions need the full book. |
+| `offbook_questions.json` | 20 unrelated questions | Not graded. Used only to see how high the answer scores of unrelated questions go, to set the answer cutoff. |
+| `questions.template.json` | 5 unfilled rows | A blank template. The loader rejects it on purpose, so it cannot be evaluated by mistake. |
+
+Limits: a set of this size shows differences of a few questions as noise; some "misses" are gaps in
+the expected-pages list and not real errors; the three newest sets were not run on the slice
+scope.
+
 ## Results (2026-11-26, the first measurement; later results are below)
 
 Top-1 pass rate on the author's 25 (slice) and 31 (full book) answerable questions. Every
@@ -244,20 +266,21 @@ answers on every set run after the last code change.
 | `tests/questions.json` (52) | 40 | **45** (right passage shown: 49) |
 | `tests/holdout.json` (10) | 8 | **9** (shown 10) |
 | `tests/everyday.json` (25) | 9 | **15** (shown 20) |
-| 140 unseen questions (92) | 44 | **62** (shown 79; local 52) |
-| 60 fresh questions (24) | 11 | **21** (shown 23; local 13) |
+| `tests/broad_unseen.json` (92) | 44 | **62** (shown 79; local 52) |
+| `tests/mostly_unanswerable.json` (24) | 11 | **21** (shown 23; local 13) |
 
-Unanswerable questions: the reader refused 30 of 30 in a fresh 40 (the local answer gave one false
-answer there) and 35 of 36 in a fresh 60 (the one miss was refused by the policy rule, as in the
-local answer). Read these with care:
+Unanswerable questions: the reader refused 30 of 30 in `tests/brand_names.json` (the local
+answer gave one false answer there) and 35 of 36 in `tests/mostly_unanswerable.json` (the one
+miss was refused by the policy rule, as in the local answer). Read these with care:
 
 - The reader numbers need `CLINIC_READER=openrouter`, an OpenRouter key with credit and the full
   index. They were measured with `google/gemini-3.1-flash-lite`; every guard (number check,
   "the passages do not cover it" check, rare-word check) is a phrase or word rule, not a proof.
-- The 140-question and fresh files are in a scratch folder, not in this repository, so only the
-  three files above can be re-run from here. The Eylea rule was added after seeing the 140 set, so
-  the fresh sets are the cleaner evidence. Some "misses" are ground-truth gaps (a correct answer
-  on a page missing from the expected list); the strict score was kept.
+- The Eylea rule was added after seeing the `broad_unseen` set, so `brand_names.json`
+  (answerable part: 9 of 10 with the reader, 0 of 10 locally) and `mostly_unanswerable.json` are
+  the cleaner evidence. Some "misses" are ground-truth gaps (a correct answer on a page missing
+  from the expected list); the strict score was kept. Re-run any file with
+  `CLINIC_SCOPE=full python -m app.eval --reader --pause 1 --questions tests/<file>`.
 - Known wrong-page cases: blind-02 and the folate/methotrexate question. The default stays the
   local quote; `provider.data_collection: deny` asks OpenRouter not to keep prompts but does not
   guarantee it, so arrange paid or zero-retention terms before any real patient data.
@@ -358,7 +381,7 @@ heading in the middle) and an answer chunk that does not name its disease. The l
 ## Retrieval plan (status 2026-12-13)
 
 This plan was written on 2026-11-29. Since then: more questions were written (hold-out, everyday,
-140 unseen and two fresh sets); hybrid keyword search is built and on; abbreviation expansion is
+`broad_unseen`, `brand_names` and `mostly_unanswerable`); hybrid keyword search is built and on; abbreviation expansion is
 built; the pool of 10 for the local re-ranker was tried and not adopted (top-1 39 against 40 of
 52; the online reader uses a pool of 12); the bge-small embedder was tried and not adopted;
 query rewriting is built but opt-in (46 against 47 of 52); the online reader is built (see

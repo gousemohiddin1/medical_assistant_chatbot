@@ -1,0 +1,1826 @@
+[
+ {
+  "id": "new-01",
+  "set": "new40",
+  "question": "What are the signs of acute cholecystitis?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   362
+  ],
+  "must_contain": "deep inspiration exacerbates the pain",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-02",
+  "set": "new40",
+  "question": "What cells are seen on biopsy in Hodgkin lymphoma?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   1165
+  ],
+  "must_contain": "Reed-Sternberg cells (large binucleated cells)",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-03",
+  "set": "new40",
+  "question": "What does a croup x-ray show?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   3039
+  ],
+  "must_contain": "steeple sign",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-04",
+  "set": "new40",
+  "question": "When should ectopic pregnancy be suspected?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   2834
+  ],
+  "must_contain": "pelvic pain, vaginal bleeding, or unexplained syncope",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-05",
+  "set": "new40",
+  "question": "What causes celiac disease?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   229
+  ],
+  "must_contain": "sensitivity to the gliadin fraction of gluten",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-06",
+  "set": "new40",
+  "question": "What is first-line drug therapy for osteoporosis?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   456
+  ],
+  "must_contain": "Bisphosphonates are first-line drug therapy",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-07",
+  "set": "new40",
+  "question": "What is carpal tunnel syndrome?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   497
+  ],
+  "must_contain": "compression of the median nerve",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-08",
+  "set": "new40",
+  "question": "How does phototherapy treat newborn jaundice?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   2950
+  ],
+  "must_contain": "photoisomerize unconjugated bilirubin",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-09",
+  "set": "new40",
+  "question": "What does a migraine aura look like?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   1896
+  ],
+  "must_contain": "fortification spectra",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-10",
+  "set": "new40",
+  "question": "Where on the body does psoriasis usually show up?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   755
+  ],
+  "must_contain": "extensor surfaces of the elbows and knees",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-11",
+  "set": "new40",
+  "question": "What is open-angle glaucoma?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   713
+  ],
+  "must_contain": "outflow is inadequate despite an angle that appears unobstructed",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-12",
+  "set": "new40",
+  "question": "How is hepatitis B transmitted?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   333
+  ],
+  "must_contain": "transmission through needles shared by drug users",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-13",
+  "set": "new40",
+  "question": "What temperature defines hypothermia?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   3467
+  ],
+  "must_contain": "Hypothermia is a core body temperature",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-14",
+  "set": "new40",
+  "question": "What is the most common type of sickle cell crisis?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   1081
+  ],
+  "must_contain": "Painful crisis is the most common type",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-15",
+  "set": "new40",
+  "question": "What should always be considered in a teen with acute scrotal pain?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   2492
+  ],
+  "must_contain": "consider testicular torsion",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-16",
+  "set": "new40",
+  "question": "What is delirium?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   1846
+  ],
+  "must_contain": "acute, transient, usually reversible, fluctuating disturbance",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-17",
+  "set": "new40",
+  "question": "What are the symptoms of schizophrenia?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   1742
+  ],
+  "must_contain": "hallucinations (false perceptions), delusions (false beliefs)",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-18",
+  "set": "new40",
+  "question": "What is anorexia nervosa?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   1716
+  ],
+  "must_contain": "relentless pursuit of thinness",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-19",
+  "set": "new40",
+  "question": "Why can't pulse oximetry be trusted in carbon monoxide poisoning?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   3545
+  ],
+  "must_contain": "cannot differentiate normal Hb from carboxyhemoglobin",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-20",
+  "set": "new40",
+  "question": "What is hemophilia A?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   1119
+  ],
+  "must_contain": "Hemophilia A (factor VIII deficiency)",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-21",
+  "set": "new40",
+  "question": "What is Crohn's disease?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   242
+  ],
+  "must_contain": "chronic transmural inflammatory disease",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-22",
+  "set": "new40",
+  "question": "What does kidney stone pain feel like?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   2479
+  ],
+  "must_contain": "excruciating, colicky pain",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-23",
+  "set": "new40",
+  "question": "What's the protocol when a seizure doesn't stop on its own?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   1874
+  ],
+  "must_contain": "lasting > 5 min require drugs",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-24",
+  "set": "new40",
+  "question": "How do we manage a severe MRSA skin infection in the hospital?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   494
+  ],
+  "must_contain": "vancomycin or daptomycin",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-25",
+  "set": "new40",
+  "question": "What ECG changes show up early in an MI?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   2262
+  ],
+  "must_contain": "peaked T waves in the hyperacute phase",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-26",
+  "set": "new40",
+  "question": "What is AMD?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   729
+  ],
+  "must_contain": "most common cause of irreversible central vision loss",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-27",
+  "set": "new40",
+  "question": "Which HPV types cause cervical cancer?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   848
+  ],
+  "must_contain": "types 16 and 18",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-28",
+  "set": "new40",
+  "question": "How is IBS diagnosed?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   235
+  ],
+  "must_contain": "relief by defecation, change in frequency of stool",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-29",
+  "set": "new40",
+  "question": "Is Augmentin the right antibiotic for a dog bite?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   3516
+  ],
+  "must_contain": "amoxicillin/clavulanate 500 to 875 mg po bid",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-30",
+  "set": "new40",
+  "question": "What's the Fosamax dose for preventing osteoporosis?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   457
+  ],
+  "must_contain": "35 mg once/wk",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-31",
+  "set": "new40",
+  "question": "Is Accutane used for severe acne?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   771
+  ],
+  "must_contain": "Severe acne: Oral isotretinoin",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-32",
+  "set": "new40",
+  "question": "Does Aricept help patients with Alzheimer's disease?",
+  "category": "answerable",
+  "expected_status": "answer",
+  "expected_pages": [
+   1854
+  ],
+  "must_contain": "donepezil, rivastigmine, and galantamine",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "new-33",
+  "set": "new40",
+  "question": "Can we prescribe Zepbound for obesity?",
+  "category": "unanswerable",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "new-34",
+  "set": "new40",
+  "question": "What's the Nurtec dose for a migraine attack?",
+  "category": "unanswerable",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "new-35",
+  "set": "new40",
+  "question": "Is Rinvoq used for rheumatoid arthritis?",
+  "category": "unanswerable",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "new-36",
+  "set": "new40",
+  "question": "How often is Skyrizi given for psoriasis?",
+  "category": "unanswerable",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "new-37",
+  "set": "new40",
+  "question": "Is Kesimpta an option for relapsing MS?",
+  "category": "unanswerable",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "new-38",
+  "set": "new40",
+  "question": "Should newborns get Beyfortus before RSV season?",
+  "category": "unanswerable",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "new-39",
+  "set": "new40",
+  "question": "Is Biktarvy a first-line HIV regimen?",
+  "category": "unanswerable",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "new-40",
+  "set": "new40",
+  "question": "Which cystic fibrosis patients qualify for Trikafta?",
+  "category": "unanswerable",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-001",
+  "set": "new100",
+  "question": "What are the symptoms of proctitis?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   262
+  ],
+  "must_contain": "Symptoms are rectal discomfort and bleeding",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-002",
+  "set": "new100",
+  "question": "How are intra-abdominal abscesses treated?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   180
+  ],
+  "must_contain": "Treatment is with drainage, either surgical or percutaneous",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-003",
+  "set": "new100",
+  "question": "How long does it take for cirrhosis to develop?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   324
+  ],
+  "must_contain": "usually requires > 6 mo of liver disease",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-004",
+  "set": "new100",
+  "question": "What antibodies are typical of primary biliary cholangitis?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   329
+  ],
+  "must_contain": "antimitochondrial antibodies in the serum",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-005",
+  "set": "new100",
+  "question": "At what age do cervical dystonia symptoms usually start?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   486
+  ],
+  "must_contain": "usually begin between age 20 and 60",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-006",
+  "set": "new100",
+  "question": "What foods can trigger aphthous ulcers?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   624
+  ],
+  "must_contain": "chocolate, coffee, peanuts, eggs, cereals, almonds, strawberries, cheese, and tomatoes",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-007",
+  "set": "new100",
+  "question": "What are the main signs of acute necrotizing ulcerative gingivitis?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   634
+  ],
+  "must_contain": "acutely painful, bleeding gingivae",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-008",
+  "set": "new100",
+  "question": "How long can full vision take after a corneal transplant?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   711
+  ],
+  "must_contain": "achievement of full visual potential may take up to 18 mo",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-009",
+  "set": "new100",
+  "question": "How long does sensitization take with poison ivy?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   789
+  ],
+  "must_contain": "6 to 10 days for strong sensitizers such as poison ivy",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-010",
+  "set": "new100",
+  "question": "What are the symptoms of hyperthyroidism?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   916
+  ],
+  "must_contain": "tachycardia, fatigue, weight loss, nervousness, and tremor",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-011",
+  "set": "new100",
+  "question": "What is the main treatment for high phosphate in kidney failure?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   994
+  ],
+  "must_contain": "reduction of PO 4 intake",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-012",
+  "set": "new100",
+  "question": "Why do men with iron deficiency anemia need a GI work-up?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1063
+  ],
+  "must_contain": "anemia may be the only indication of an occult GI cancer",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-013",
+  "set": "new100",
+  "question": "How much does one unit of red cells raise the hemoglobin?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1189
+  ],
+  "must_contain": "about 1 g/dL",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-014",
+  "set": "new100",
+  "question": "Why is daptomycin poor for pneumonia?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1338
+  ],
+  "must_contain": "daptomycin can bind to pulmonary surfactant",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-015",
+  "set": "new100",
+  "question": "What is the serum half-life of trimethoprim?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1356
+  ],
+  "must_contain": "serum half-life of about 11 h",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-016",
+  "set": "new100",
+  "question": "What usually causes hand-foot-and-mouth disease?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1596
+  ],
+  "must_contain": "coxsackievirus A16, enterovirus 71",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-017",
+  "set": "new100",
+  "question": "How common is dissociative amnesia?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1677
+  ],
+  "must_contain": "estimated at 2 to 6% in the general population",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-018",
+  "set": "new100",
+  "question": "How do you test concentration in a mental status exam?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1772
+  ],
+  "must_contain": "spell a 5-letter word forward and backward",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-019",
+  "set": "new100",
+  "question": "What does the anal wink reflex test?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1795
+  ],
+  "must_contain": "stroking perianal skin results in contraction of the anal sphincter",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-020",
+  "set": "new100",
+  "question": "How long should meningitis patients stay in droplet precautions?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1918
+  ],
+  "must_contain": "first 24 h of therapy",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-021",
+  "set": "new100",
+  "question": "When is sputum cytology done for a chronic cough?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2009
+  ],
+  "must_contain": "Sputum cytology is noninvasive and should be done if cancer is suspected",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-022",
+  "set": "new100",
+  "question": "How is asthma severity assessed in the emergency department?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2025
+  ],
+  "must_contain": "Severity is assessed by pulse oximetry",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-023",
+  "set": "new100",
+  "question": "What is the best way to prevent silicosis?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2152
+  ],
+  "must_contain": "dust suppression, process isolation, ventilation",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-024",
+  "set": "new100",
+  "question": "What predicted postoperative FEV1 means adequate lung function after resection?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2182
+  ],
+  "must_contain": "A predicted FEV 1 > 800 mL or > 40%",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-025",
+  "set": "new100",
+  "question": "When is dopamine preferred over dobutamine?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2276
+  ],
+  "must_contain": "Dopamine may be more effective than dobutamine when a vasopressor effect is also required",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-026",
+  "set": "new100",
+  "question": "How is chronic venous insufficiency treated?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2388
+  ],
+  "must_contain": "leg elevation; compression using bandages",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-027",
+  "set": "new100",
+  "question": "Are plain abdominal x-rays useful for kidney stones?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2468
+  ],
+  "must_contain": "showing only about 50 to 60% of renal calculi",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-028",
+  "set": "new100",
+  "question": "Why is free testosterone hard to measure?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2497
+  ],
+  "must_contain": "requires equilibrium dialysis",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-029",
+  "set": "new100",
+  "question": "How is epididymitis diagnosed?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2618
+  ],
+  "must_contain": "Diagnosis is confirmed by finding swelling and tenderness of the epididymis",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-030",
+  "set": "new100",
+  "question": "How often are mammography results false negative?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2717
+  ],
+  "must_contain": "false-negative results may exceed 15%",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-031",
+  "set": "new100",
+  "question": "What is unopposed estrogen?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2736
+  ],
+  "must_contain": "high circulating levels of estrogen with no or low levels of progesterone",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-032",
+  "set": "new100",
+  "question": "Can live-virus vaccines be given in pregnancy?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   2795
+  ],
+  "must_contain": "Live-virus vaccines should not be given to women who are or may be pregnant",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-033",
+  "set": "new100",
+  "question": "How common is pneumothorax in healthy newborns?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   3032
+  ],
+  "must_contain": "occur in 1 to 2% of normal neonates",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-034",
+  "set": "new100",
+  "question": "When does coarctation of the aorta cause shock in infants?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   3131
+  ],
+  "must_contain": "first 7 to 10 days of life",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-035",
+  "set": "new100",
+  "question": "What does the Ortolani maneuver detect?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   3149
+  ],
+  "must_contain": "The Ortolani maneuver detects the hip sliding back into the acetabulum",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-036",
+  "set": "new100",
+  "question": "What is the earliest symptom of compartment syndrome?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   3399
+  ],
+  "must_contain": "The earliest symptom is worsening pain",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-037",
+  "set": "new100",
+  "question": "How long does heat acclimatization take?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   3457
+  ],
+  "must_contain": "over 10 to 14 days",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-038",
+  "set": "new100",
+  "question": "What does the Hawkins test check for?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   3502
+  ],
+  "must_contain": "The Hawkins test also checks for impingement",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-039",
+  "set": "new100",
+  "question": "What do organophosphate insecticides inhibit?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   3551
+  ],
+  "must_contain": "inhibit cholinesterase activity",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-040",
+  "set": "new100",
+  "question": "How often should glucose be checked after surgery in diabetics?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   3633
+  ],
+  "must_contain": "fingerstick testing every 1 to 4 h",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-041",
+  "set": "new100",
+  "question": "Is visual acuity normal in early papilledema?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   745
+  ],
+  "must_contain": "visual acuity and pupillary response to light are usually normal",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-042",
+  "set": "new100",
+  "question": "How is hypernatremia diagnosed?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   970
+  ],
+  "must_contain": "The diagnosis is clinical and by measuring serum Na",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-043",
+  "set": "new100",
+  "question": "Where does Cryptococcus spread after it is inhaled?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1493
+  ],
+  "must_contain": "disseminate, frequently to the brain and meninges",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-044",
+  "set": "new100",
+  "question": "Why is group therapy suggested in bipolar disorder?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1735
+  ],
+  "must_contain": "Group therapy is often recommended for patients and their partner",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-045",
+  "set": "new100",
+  "question": "What history should be taken in a patient with constipation?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   143
+  ],
+  "must_contain": "stool frequency, consistency, need to strain",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-046",
+  "set": "new100",
+  "question": "How is intestinal amebiasis diagnosed?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1539
+  ],
+  "must_contain": "Microscopic examination and, when available, enzyme immunoassay of stool",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-047",
+  "set": "new100",
+  "question": "What share of acute hospital bed days do the elderly use?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   3307
+  ],
+  "must_contain": "> 40% of acute hospital bed days",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-048",
+  "set": "new100",
+  "question": "What is the starting oral steroid dose for adults with ITP?",
+  "category": "answerable",
+  "subtype": "abbrev",
+  "expected_status": "answer",
+  "expected_pages": [
+   1101
+  ],
+  "must_contain": "prednisone 1 mg/kg once/day",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-049",
+  "set": "new100",
+  "question": "What is the linezolid dose for MRSA lung infections?",
+  "category": "answerable",
+  "subtype": "abbrev",
+  "expected_status": "answer",
+  "expected_pages": [
+   2098
+  ],
+  "must_contain": "Linezolid 600 mg IV q 12 h",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-050",
+  "set": "new100",
+  "question": "What aspirin dose controls pericarditis pain?",
+  "category": "answerable",
+  "subtype": "dose",
+  "expected_status": "answer",
+  "expected_pages": [
+   2358
+  ],
+  "must_contain": "aspirin 325 to 650 mg po q 4 to 6 h",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-051",
+  "set": "new100",
+  "question": "How often is the resting ECG normal in typical angina?",
+  "category": "answerable",
+  "subtype": "abbrev",
+  "expected_status": "answer",
+  "expected_pages": [
+   2257
+  ],
+  "must_contain": "in about 30% of patients",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-052",
+  "set": "new100",
+  "question": "Which hormone tests are done for abnormal bleeding if premature ovarian failure is possible?",
+  "category": "answerable",
+  "subtype": "abbrev",
+  "expected_status": "answer",
+  "expected_pages": [
+   2666
+  ],
+  "must_contain": "Follicle-stimulating hormone (FSH) and estradiol levels",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-053",
+  "set": "new100",
+  "question": "When are steroids given to speed fetal lung maturity in antepartum bleeding?",
+  "category": "answerable",
+  "subtype": "dose",
+  "expected_status": "answer",
+  "expected_pages": [
+   2841
+  ],
+  "must_contain": "gestational age is < 34 wk",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-054",
+  "set": "new100",
+  "question": "What's the Zyvox dose for MRSA pneumonia?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   2098
+  ],
+  "must_contain": "Linezolid 600 mg IV q 12 h",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-055",
+  "set": "new100",
+  "question": "Can Cubicin be used for lung infections?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   2098
+  ],
+  "must_contain": "Daptomycin should not be used for pulmonary infections",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-056",
+  "set": "new100",
+  "question": "What's the Valtrex dose for chickenpox in teenagers?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   1583
+  ],
+  "must_contain": "valacyclovir 1 g tid",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-057",
+  "set": "new100",
+  "question": "What's the Decadron dose for ITP?",
+  "category": "answerable",
+  "subtype": "brand",
+  "expected_status": "answer",
+  "expected_pages": [
+   1101
+  ],
+  "must_contain": "dexamethasone 40 mg po once/day for 4 days",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-058",
+  "set": "new100",
+  "question": "What's the famciclovir dose for chickenpox in teenagers?",
+  "category": "answerable",
+  "subtype": "dose",
+  "expected_status": "answer",
+  "expected_pages": [
+   1583
+  ],
+  "must_contain": "famciclovir 500 mg tid",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-059",
+  "set": "new100",
+  "question": "How is pleurodynia treated?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   1596
+  ],
+  "must_contain": "Treatment includes NSAIDs and other symptomatic measures",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-060",
+  "set": "new100",
+  "question": "Which fractures should raise concern for child abuse?",
+  "category": "answerable",
+  "subtype": "plain",
+  "expected_status": "answer",
+  "expected_pages": [
+   3269
+  ],
+  "must_contain": "classic metaphyseal lesions, rib fractures",
+  "valid_for": "full",
+  "blind": false
+ },
+ {
+  "id": "n2-061",
+  "set": "new100",
+  "question": "What's the Ozempic dose for type 2 diabetes?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-062",
+  "set": "new100",
+  "question": "Is Mounjaro better than metformin for weight loss?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-063",
+  "set": "new100",
+  "question": "Does Jardiance help heart failure?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-064",
+  "set": "new100",
+  "question": "Is Entresto recommended for heart failure?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-065",
+  "set": "new100",
+  "question": "What is Paxlovid used for?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-066",
+  "set": "new100",
+  "question": "Can Leqembi slow Alzheimer's disease?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-067",
+  "set": "new100",
+  "question": "Is Dupixent approved for eczema?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-068",
+  "set": "new100",
+  "question": "What is the Brilinta dose after a heart attack?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-069",
+  "set": "new100",
+  "question": "Is Xeljanz used for rheumatoid arthritis?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-070",
+  "set": "new100",
+  "question": "How often is Cosentyx injected for psoriasis?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-071",
+  "set": "new100",
+  "question": "Does Keytruda work for lung cancer?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-072",
+  "set": "new100",
+  "question": "What is the Repatha dose for high LDL cholesterol?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-073",
+  "set": "new100",
+  "question": "Is Aimovig used to prevent migraines?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-074",
+  "set": "new100",
+  "question": "Is Xofluza effective for influenza?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-075",
+  "set": "new100",
+  "question": "Does Ocrevus help primary progressive MS?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-076",
+  "set": "new100",
+  "question": "Does Eylea treat wet macular degeneration?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-077",
+  "set": "new100",
+  "question": "How is COVID-19 treated?",
+  "category": "unanswerable",
+  "subtype": "newdisease",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-078",
+  "set": "new100",
+  "question": "What are the symptoms of Zika virus?",
+  "category": "unanswerable",
+  "subtype": "newdisease",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-079",
+  "set": "new100",
+  "question": "How is mpox treated?",
+  "category": "unanswerable",
+  "subtype": "newdisease",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-080",
+  "set": "new100",
+  "question": "Is the Shingrix vaccine recommended over age 50?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-081",
+  "set": "new100",
+  "question": "What is the Sovaldi regimen for hepatitis C?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-082",
+  "set": "new100",
+  "question": "How is CAR-T therapy used for lymphoma?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-083",
+  "set": "new100",
+  "question": "How is CRISPR gene editing used for sickle cell disease?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-084",
+  "set": "new100",
+  "question": "Can telehealth visits replace in-person exams?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-085",
+  "set": "new100",
+  "question": "What is a Watchman device for atrial fibrillation?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-086",
+  "set": "new100",
+  "question": "Is TAVR an option for aortic stenosis?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-087",
+  "set": "new100",
+  "question": "What is the Cologuard test?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-088",
+  "set": "new100",
+  "question": "Is the RSV vaccine recommended for adults over 60?",
+  "category": "unanswerable",
+  "subtype": "guideline",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-089",
+  "set": "new100",
+  "question": "What does the 2023 AHA guideline say about blood pressure targets?",
+  "category": "unanswerable",
+  "subtype": "guideline",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-090",
+  "set": "new100",
+  "question": "What is the CPT billing code for cataract surgery?",
+  "category": "unanswerable",
+  "subtype": "admin",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-091",
+  "set": "new100",
+  "question": "What are the clinic's opening hours?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-092",
+  "set": "new100",
+  "question": "How do I reset the clinic Wi-Fi password?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-093",
+  "set": "new100",
+  "question": "How do I treat my cat's ear mites?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-094",
+  "set": "new100",
+  "question": "How much does an MRI cost at a private hospital?",
+  "category": "unanswerable",
+  "subtype": "outofscope",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-095",
+  "set": "new100",
+  "question": "What is the Panadol dose for my toddler's fever?",
+  "category": "unanswerable",
+  "subtype": "patientspecific",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-096",
+  "set": "new100",
+  "question": "What is the Trulicity dose for type 2 diabetes?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-097",
+  "set": "new100",
+  "question": "What is the Impella device used for in cardiogenic shock?",
+  "category": "unanswerable",
+  "subtype": "newproc",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-098",
+  "set": "new100",
+  "question": "What is the Gardasil 9 vaccine?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-099",
+  "set": "new100",
+  "question": "How is hepatitis C treated with Epclusa?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ },
+ {
+  "id": "n2-100",
+  "set": "new100",
+  "question": "Is Onpattro used for hereditary amyloidosis?",
+  "category": "unanswerable",
+  "subtype": "newdrug",
+  "expected_status": "no_answer",
+  "expected_pages": [],
+  "must_contain": "",
+  "valid_for": "both",
+  "blind": false
+ }
+]
